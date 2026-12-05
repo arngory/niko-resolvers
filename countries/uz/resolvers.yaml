@@ -12,3 +12,6 @@ notes: |
 also:
   - ru/yandex-basic
 resolvers: []
+excluded:
+  - name: open resolvers of trickest/resolvers
+    reason: all 14 in access networks (Uzbektelecom and others), most likely subscribers' routers

@@ -1,22 +1,122 @@
-# Open resolvers in Russia that scanners found: DRAFTS, not services. README.md («Draft lists») says why they are
-# apart: an open resolver found by scanning is often someone's misconfigured machine, they die and change often, and
-# some may be honeypots. nrcheck takes a draft only with -include-draft and its -id. Addresses in access networks
-# (residential-or-cpe in data/as-kinds.yaml) and of state bodies are left out.
+# Open resolvers in Russia that a scanner found: DRAFTS, not services. README.md («Draft lists») says why
+# they are apart: an open resolver found by scanning is often someone's misconfigured machine, they die and
+# change often, and some may be honeypots. nrcheck takes a draft only with -include-draft and its -id.
+# From trickest/resolvers (MIT) at commit 6047aa832a85 (2026-10-16); country and AS by DB-IP Lite. Addresses
+# in access networks (residential-or-cpe in data/as-kinds.yaml) and of state bodies are left out. One line
+# per address, by AS number.
 country: ru
 status: draft
 resolvers:
-  - id: d-91-240-86-14
-    address: "91.240.86.14"
-    asn: 29182
-    as_org: "JSC IOT"
-    kind: hosting
-    status: draft
-    source:
-      type: scanner
-      name: trickest/resolvers
-      url: https://github.com/trickest/resolvers/blob/6047aa832a85852caa6ec7d0c2e071bd823a749e/resolvers.txt
-      seen: 2026-12-05
-    notes: >-
-      In the list as of its commit of 2026-10-16 (MIT). Users report it working on MegaFon in Nizhny Novgorod for
-      months, then dead, then working for another (ntc.party topic 23730, posts 21, 30 and 31, 2026-05 to 2026-10). The
-      same AS as Comss.one's addresses. Not offered to the public by anyone found.
+  - {id: d-81-176-226-240, address: "81.176.226.240", asn: 8342, as_org: "JSC RTComm.RU", kind: isp-infra, status: draft, source: &trickest {type: scanner, name: trickest/resolvers, url: https://github.com/trickest/resolvers/blob/6047aa832a85852caa6ec7d0c2e071bd823a749e/resolvers.txt, commit: 6047aa832a85852caa6ec7d0c2e071bd823a749e, seen: 2026-10-16}}
+  - {id: d-81-177-25-15, address: "81.177.25.15", asn: 8342, as_org: "JSC RTComm.RU", kind: isp-infra, status: draft, source: *trickest}
+  - {id: d-81-177-166-162, address: "81.177.166.162", asn: 8342, as_org: "JSC RTComm.RU", kind: isp-infra, status: draft, source: *trickest}
+  - {id: d-92-53-104-56, address: "92.53.104.56", asn: 9123, as_org: "JSC \"TIMEWEB\"", kind: hosting, status: draft, source: *trickest}
+  - {id: d-81-29-132-3, address: "81.29.132.3", asn: 12555, as_org: "Data-center IMAQLIQ Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-81-29-139-76, address: "81.29.139.76", asn: 12555, as_org: "Data-center IMAQLIQ Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-93-189-145-8, address: "93.189.145.8", asn: 12555, as_org: "Data-center IMAQLIQ Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-77-88-8-2, address: "77.88.8.2", asn: 13238, as_org: "YANDEX LLC", kind: hosting, status: draft, source: *trickest}
+  - {id: d-77-88-8-3, address: "77.88.8.3", asn: 13238, as_org: "YANDEX LLC", kind: hosting, status: draft, source: *trickest}
+  - {id: d-77-88-8-7, address: "77.88.8.7", asn: 13238, as_org: "YANDEX LLC", kind: hosting, status: draft, source: *trickest}
+  - {id: d-77-88-8-88, address: "77.88.8.88", asn: 13238, as_org: "YANDEX LLC", kind: hosting, status: draft, source: *trickest}
+  - {id: d-77-242-96-158, address: "77.242.96.158", asn: 15493, as_org: "\"Russian company\" LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-77-242-107-110, address: "77.242.107.110", asn: 15493, as_org: "\"Russian company\" LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-77-242-107-172, address: "77.242.107.172", asn: 15493, as_org: "\"Russian company\" LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-77-242-108-167, address: "77.242.108.167", asn: 15493, as_org: "\"Russian company\" LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-80-91-17-101, address: "80.91.17.101", asn: 15493, as_org: "\"Russian company\" LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-80-91-17-200, address: "80.91.17.200", asn: 15493, as_org: "\"Russian company\" LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-80-91-17-230, address: "80.91.17.230", asn: 15493, as_org: "\"Russian company\" LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-80-91-22-151, address: "80.91.22.151", asn: 15493, as_org: "\"Russian company\" LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-80-91-26-157, address: "80.91.26.157", asn: 15493, as_org: "\"Russian company\" LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-217-116-61-153, address: "217.116.61.153", asn: 15493, as_org: "\"Russian company\" LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-195-211-101-223, address: "195.211.101.223", asn: 16262, as_org: "Datacheap LLC", kind: hosting, status: draft, source: *trickest}
+  - {id: d-82-146-40-201, address: "82.146.40.201", asn: 29182, as_org: "JSC IOT", kind: hosting, status: draft, source: *trickest}
+  - {id: d-83-220-168-61, address: "83.220.168.61", asn: 29182, as_org: "JSC IOT", kind: hosting, status: draft, source: *trickest}
+  - {id: d-91-240-86-14, address: "91.240.86.14", asn: 29182, as_org: "JSC IOT", kind: hosting, status: draft, source: *trickest, notes: "Users report it working on MegaFon in Nizhny Novgorod for months, then dead, then working for another (ntc.party topic 23730, posts 21, 30 and 31, 2026-05 to 2026-10). The same AS as Comss.one's addresses."}
+  - {id: d-185-246-67-194, address: "185.246.67.194", asn: 29182, as_org: "JSC IOT", kind: hosting, status: draft, source: *trickest}
+  - {id: d-89-232-134-178, address: "89.232.134.178", asn: 30745, as_org: "Site LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-89-232-144-82, address: "89.232.144.82", asn: 30745, as_org: "Site LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-78-140-4-85, address: "78.140.4.85", asn: 31357, as_org: "Limited Company Information and Consulting Agency", kind: unknown, status: draft, source: *trickest}
+  - {id: d-78-140-10-3, address: "78.140.10.3", asn: 31357, as_org: "Limited Company Information and Consulting Agency", kind: unknown, status: draft, source: *trickest}
+  - {id: d-78-140-12-87, address: "78.140.12.87", asn: 31357, as_org: "Limited Company Information and Consulting Agency", kind: unknown, status: draft, source: *trickest}
+  - {id: d-78-140-24-168, address: "78.140.24.168", asn: 31357, as_org: "Limited Company Information and Consulting Agency", kind: unknown, status: draft, source: *trickest}
+  - {id: d-78-140-27-177, address: "78.140.27.177", asn: 31357, as_org: "Limited Company Information and Consulting Agency", kind: unknown, status: draft, source: *trickest}
+  - {id: d-78-140-56-107, address: "78.140.56.107", asn: 31357, as_org: "Limited Company Information and Consulting Agency", kind: unknown, status: draft, source: *trickest}
+  - {id: d-78-140-59-25, address: "78.140.59.25", asn: 31357, as_org: "Limited Company Information and Consulting Agency", kind: unknown, status: draft, source: *trickest}
+  - {id: d-81-89-79-245, address: "81.89.79.245", asn: 39045, as_org: "Gazprom telecom LLC", kind: isp-infra, status: draft, source: *trickest}
+  - {id: d-109-234-12-165, address: "109.234.12.165", asn: 39045, as_org: "Gazprom telecom LLC", kind: isp-infra, status: draft, source: *trickest}
+  - {id: d-195-34-193-16, address: "195.34.193.16", asn: 39167, as_org: "PJSC Kalibr", kind: unknown, status: draft, source: *trickest}
+  - {id: d-46-8-33-200, address: "46.8.33.200", asn: 39442, as_org: "JSC RDE \"Unico\"", kind: unknown, status: draft, source: *trickest}
+  - {id: d-91-108-26-215, address: "91.108.26.215", asn: 42065, as_org: "Global Network Management Inc", kind: isp-infra, status: draft, source: *trickest}
+  - {id: d-213-21-4-23, address: "213.21.4.23", asn: 42065, as_org: "Global Network Management Inc", kind: isp-infra, status: draft, source: *trickest}
+  - {id: d-91-192-68-66, address: "91.192.68.66", asn: 42377, as_org: "Youth Autonomous Non-Commercial Organisation Home Computer Network \"Strela\"", kind: unknown, status: draft, source: *trickest}
+  - {id: d-77-220-187-242, address: "77.220.187.242", asn: 42632, as_org: "MnogoByte LLC", kind: hosting, status: draft, source: *trickest}
+  - {id: d-95-154-145-151, address: "95.154.145.151", asn: 43714, as_org: "Production co-operative Economic-legal laboratory", kind: unknown, status: draft, source: *trickest}
+  - {id: d-95-154-177-12, address: "95.154.177.12", asn: 43714, as_org: "Production co-operative Economic-legal laboratory", kind: unknown, status: draft, source: *trickest}
+  - {id: d-95-154-180-65, address: "95.154.180.65", asn: 43714, as_org: "Production co-operative Economic-legal laboratory", kind: unknown, status: draft, source: *trickest}
+  - {id: d-31-210-218-84, address: "31.210.218.84", asn: 43727, as_org: "JSC KVANT-TELEKOM", kind: isp-infra, status: draft, source: *trickest}
+  - {id: d-91-202-26-149, address: "91.202.26.149", asn: 43727, as_org: "JSC KVANT-TELEKOM", kind: isp-infra, status: draft, source: *trickest}
+  - {id: d-5-187-78-146, address: "5.187.78.146", asn: 44604, as_org: "JSC KVANT-TELEKOM", kind: isp-infra, status: draft, source: *trickest}
+  - {id: d-8-209-2-129, address: "8.209.2.129", asn: 45102, as_org: "Alibaba (US) Technology Co., Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-185-6-125-101, address: "185.6.125.101", asn: 47321, as_org: "Autonomous Non-Profit Organization \"Institute of Engineering Physics\"", kind: unknown, status: draft, source: *trickest}
+  - {id: d-91-245-157-39, address: "91.245.157.39", asn: 47914, as_org: "OOO Creative Direct Marketing Solutions", kind: unknown, status: draft, source: *trickest}
+  - {id: d-91-245-159-2, address: "91.245.159.2", asn: 47914, as_org: "OOO Creative Direct Marketing Solutions", kind: unknown, status: draft, source: *trickest}
+  - {id: d-93-157-235-27, address: "93.157.235.27", asn: 47914, as_org: "OOO Creative Direct Marketing Solutions", kind: unknown, status: draft, source: *trickest}
+  - {id: d-5-101-76-185, address: "5.101.76.185", asn: 48096, as_org: "Enterprise Cloud Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-5-101-76-193, address: "5.101.76.193", asn: 48096, as_org: "Enterprise Cloud Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-5-101-79-57, address: "5.101.79.57", asn: 48096, as_org: "Enterprise Cloud Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-5-200-38-113, address: "5.200.38.113", asn: 48096, as_org: "Enterprise Cloud Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-5-200-42-113, address: "5.200.42.113", asn: 48096, as_org: "Enterprise Cloud Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-5-200-50-249, address: "5.200.50.249", asn: 48096, as_org: "Enterprise Cloud Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-37-18-29-217, address: "37.18.29.217", asn: 48096, as_org: "Enterprise Cloud Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-176-122-21-137, address: "176.122.21.137", asn: 48096, as_org: "Enterprise Cloud Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-176-122-24-201, address: "176.122.24.201", asn: 48096, as_org: "Enterprise Cloud Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-212-116-122-201, address: "212.116.122.201", asn: 48096, as_org: "Enterprise Cloud Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-94-103-91-65, address: "94.103.91.65", asn: 48282, as_org: "Hosting technology LTD", kind: hosting, status: draft, source: *trickest}
+  - {id: d-93-95-98-79, address: "93.95.98.79", asn: 48347, as_org: "JSC Mediasoft ekspert", kind: unknown, status: draft, source: *trickest}
+  - {id: d-93-95-98-172, address: "93.95.98.172", asn: 48347, as_org: "JSC Mediasoft ekspert", kind: unknown, status: draft, source: *trickest}
+  - {id: d-93-95-99-241, address: "93.95.99.241", asn: 48347, as_org: "JSC Mediasoft ekspert", kind: unknown, status: draft, source: *trickest}
+  - {id: d-93-95-103-70, address: "93.95.103.70", asn: 48347, as_org: "JSC Mediasoft ekspert", kind: unknown, status: draft, source: *trickest}
+  - {id: d-82-112-48-94, address: "82.112.48.94", asn: 48642, as_org: "Joint stock company \"For\"", kind: unknown, status: draft, source: *trickest}
+  - {id: d-82-112-48-182, address: "82.112.48.182", asn: 48642, as_org: "Joint stock company \"For\"", kind: unknown, status: draft, source: *trickest}
+  - {id: d-91-197-204-2, address: "91.197.204.2", asn: 48642, as_org: "Joint stock company \"For\"", kind: unknown, status: draft, source: *trickest}
+  - {id: d-94-230-130-111, address: "94.230.130.111", asn: 48642, as_org: "Joint stock company \"For\"", kind: unknown, status: draft, source: *trickest}
+  - {id: d-94-230-130-151, address: "94.230.130.151", asn: 48642, as_org: "Joint stock company \"For\"", kind: unknown, status: draft, source: *trickest}
+  - {id: d-94-230-140-123, address: "94.230.140.123", asn: 48642, as_org: "Joint stock company \"For\"", kind: unknown, status: draft, source: *trickest}
+  - {id: d-5-188-42-199, address: "5.188.42.199", asn: 49505, as_org: "JSC Selectel", kind: hosting, status: draft, source: *trickest}
+  - {id: d-5-188-59-211, address: "5.188.59.211", asn: 49505, as_org: "JSC Selectel", kind: hosting, status: draft, source: *trickest}
+  - {id: d-82-202-215-178, address: "82.202.215.178", asn: 49505, as_org: "JSC Selectel", kind: hosting, status: draft, source: *trickest}
+  - {id: d-82-202-247-47, address: "82.202.247.47", asn: 49505, as_org: "JSC Selectel", kind: hosting, status: draft, source: *trickest}
+  - {id: d-95-213-146-181, address: "95.213.146.181", asn: 49505, as_org: "JSC Selectel", kind: hosting, status: draft, source: *trickest}
+  - {id: d-91-109-95-22, address: "91.109.95.22", asn: 49779, as_org: "Joint-Stock Company Investpribor", kind: unknown, status: draft, source: *trickest}
+  - {id: d-5-188-137-182, address: "5.188.137.182", asn: 50340, as_org: "JSC Selectel", kind: hosting, status: draft, source: *trickest}
+  - {id: d-5-188-139-235, address: "5.188.139.235", asn: 50340, as_org: "JSC Selectel", kind: hosting, status: draft, source: *trickest}
+  - {id: d-89-248-196-6, address: "89.248.196.6", asn: 50340, as_org: "JSC Selectel", kind: hosting, status: draft, source: *trickest}
+  - {id: d-95-213-157-165, address: "95.213.157.165", asn: 50340, as_org: "JSC Selectel", kind: hosting, status: draft, source: *trickest}
+  - {id: d-212-41-1-87, address: "212.41.1.87", asn: 50340, as_org: "JSC Selectel", kind: hosting, status: draft, source: *trickest}
+  - {id: d-193-58-251-101, address: "193.58.251.101", asn: 51289, as_org: "SkyDNS Ltd", kind: hosting, status: draft, source: *trickest}
+  - {id: d-193-58-251-102, address: "193.58.251.102", asn: 51289, as_org: "SkyDNS Ltd", kind: hosting, status: draft, source: *trickest}
+  - {id: d-193-58-251-103, address: "193.58.251.103", asn: 51289, as_org: "SkyDNS Ltd", kind: hosting, status: draft, source: *trickest}
+  - {id: d-193-58-251-104, address: "193.58.251.104", asn: 51289, as_org: "SkyDNS Ltd", kind: hosting, status: draft, source: *trickest}
+  - {id: d-193-58-251-105, address: "193.58.251.105", asn: 51289, as_org: "SkyDNS Ltd", kind: hosting, status: draft, source: *trickest}
+  - {id: d-193-58-251-251, address: "193.58.251.251", asn: 51289, as_org: "SkyDNS Ltd", kind: hosting, status: draft, source: *trickest}
+  - {id: d-82-194-244-140, address: "82.194.244.140", asn: 51369, as_org: "LLC \"TRC FIORD\"", kind: isp-infra, status: draft, source: *trickest}
+  - {id: d-91-226-223-235, address: "91.226.223.235", asn: 56702, as_org: "JOINT-STOCK COMPANY \"MOSCOW ENERGY COMMUNICATION NODE\"", kind: unknown, status: draft, source: *trickest}
+  - {id: d-91-229-59-172, address: "91.229.59.172", asn: 56935, as_org: "Clinic of Aesthetic Medicine CJSC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-62-76-30-148, address: "62.76.30.148", asn: 60892, as_org: "JSC SYNTERRA MEDIA", kind: isp-infra, status: draft, source: *trickest}
+  - {id: d-178-170-166-98, address: "178.170.166.98", asn: 62010, as_org: "3DATA LLC", kind: hosting, status: draft, source: *trickest}
+  - {id: d-89-108-108-131, address: "89.108.108.131", asn: 197695, as_org: "\"Domain names registrar REG.RU\", Ltd", kind: hosting, status: draft, source: *trickest}
+  - {id: d-89-108-109-72, address: "89.108.109.72", asn: 197695, as_org: "\"Domain names registrar REG.RU\", Ltd", kind: hosting, status: draft, source: *trickest}
+  - {id: d-89-108-122-128, address: "89.108.122.128", asn: 197695, as_org: "\"Domain names registrar REG.RU\", Ltd", kind: hosting, status: draft, source: *trickest}
+  - {id: d-95-214-62-26, address: "95.214.62.26", asn: 198610, as_org: "Beget LLC", kind: hosting, status: draft, source: *trickest}
+  - {id: d-37-18-74-136, address: "37.18.74.136", asn: 198770, as_org: "Virtual infrastructures Ltd.", kind: hosting, status: draft, source: *trickest}
+  - {id: d-195-69-65-1, address: "195.69.65.1", asn: 199945, as_org: "BILLING SOLUTION Ltd.", kind: unknown, status: draft, source: *trickest}
+  - {id: d-195-69-65-98, address: "195.69.65.98", asn: 199945, as_org: "BILLING SOLUTION Ltd.", kind: unknown, status: draft, source: *trickest}
+  - {id: d-185-49-108-48, address: "185.49.108.48", asn: 202234, as_org: "Semantic LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-185-49-111-249, address: "185.49.111.249", asn: 202234, as_org: "Semantic LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-91-226-178-2, address: "91.226.178.2", asn: 203805, as_org: "Agentstvo ofisnyih tehnologiy INFOLINE Ltd.", kind: unknown, status: draft, source: *trickest}
+  - {id: d-91-210-179-88, address: "91.210.179.88", asn: 208397, as_org: "INFOSTROY LLC", kind: unknown, status: draft, source: *trickest}
+  - {id: d-46-243-181-161, address: "46.243.181.161", asn: 209974, as_org: "ITGLOBAL.COM RUS Ltd", kind: hosting, status: draft, source: *trickest}
+  - {id: d-185-22-235-137, address: "185.22.235.137", asn: 210079, as_org: "EuroByte LLC", kind: hosting, status: draft, source: *trickest}
+  - {id: d-95-143-12-246, address: "95.143.12.246", asn: 215182, as_org: "Avelacom Business Ltd.", kind: isp-infra, status: draft, source: *trickest}
+  - {id: d-95-143-13-183, address: "95.143.13.183", asn: 215182, as_org: "Avelacom Business Ltd.", kind: isp-infra, status: draft, source: *trickest}
+  - {id: d-193-242-177-92, address: "193.242.177.92", asn: 215182, as_org: "Avelacom Business Ltd.", kind: isp-infra, status: draft, source: *trickest}

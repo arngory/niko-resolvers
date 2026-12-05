@@ -76,8 +76,24 @@ So:
 - A draft moves to `resolvers.yaml` only with a documented operator source, or after measurements from several places
   show it is a stable service meant for the public.
 - A scanner's list is used only where its terms allow copying it. wirewiki's terms forbid scraping, so its pages are
-  not used; public-dns.info did not answer on 2026-12-05. The one draft today comes from
-  [trickest/resolvers](https://github.com/trickest/resolvers) (MIT).
+  not used; public-dns.info did not answer on 2026-12-05.
+
+The drafts today come from [trickest/resolvers](https://github.com/trickest/resolvers) (MIT) at commit
+[`6047aa832a85`](https://github.com/trickest/resolvers/blob/6047aa832a85852caa6ec7d0c2e071bd823a749e/resolvers.txt)
+(2026-10-16): its addresses in the five countries by DB-IP IP to Country Lite (2026-11-01), each AS put in a kind by
+`data/as-kinds.yaml`. What came of them:
+
+| Country | In the list | Drafts: hosting | isp-infra | unknown | Left out: residential-or-cpe | state bodies | already curated |
+|---|---|---|---|---|---|---|---|
+| ru | 984 | 50 | 15 | 48 | 857 | 8 | 6 |
+| cn | 91 | 87 | 0 | 0 | 1 | 0 | 3 |
+| kz | 15 | 1 | 1 | 0 | 13 | 0 | 0 |
+| kg | 14 | 0 | 0 | 0 | 14 | 0 | 0 |
+| uz | 14 | 0 | 0 | 0 | 14 | 0 | 0 |
+
+The state bodies left out in Russia are universities, research and medical institutes and city administrations under
+state or municipal ownership; NSDI's own addresses are curated. Of China's drafts, 85 are other addresses in
+223.5.5.0/24 and 223.6.6.0/24, the networks of AliDNS's 223.5.5.5 and 223.6.6.6.
 
 ## nrcheck
 

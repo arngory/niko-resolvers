@@ -260,6 +260,8 @@ excluded:
   - name: Beeline and Rostelecom addresses from blogs and third-party lists
     reason: no source to cite; two of the "Beeline" ones are MTS's (AS8359)
   - name: resolvers in VK Cloud found with Censys, ranges from ntc.party posts, public-dns.info and wirewiki lists
-    reason: found by scanners; wirewiki's terms forbid scraping its pages, public-dns.info did not answer, the VK Cloud addresses were not published; one hosting resolver from a list under MIT is in draft-scanned.yaml
+    reason: found by scanners; wirewiki's terms forbid scraping its pages, public-dns.info did not answer, the VK Cloud addresses were not published; those of trickest/resolvers outside access networks and state bodies are in draft-scanned.yaml
+  - name: open resolvers of state bodies in trickest/resolvers (universities, research and medical institutes, city administrations)
+    reason: run by state bodies; left out even of the drafts
   - name: Yandex on port 1253
     reason: only in a Keenetic example, not documented

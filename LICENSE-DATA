@@ -10,8 +10,10 @@ the credits below.
 
 - The asn fields of the lists and the as_org fields of the drafts come from DB-IP IP to ASN Lite, licensed under
   CC BY 4.0: IP Geolocation by DB-IP (https://db-ip.com). Snapshot built 2026-11-01.
-- The address of the draft d-91-240-86-14 (countries/ru/draft-scanned.yaml) was read from trickest/resolvers
-  (https://github.com/trickest/resolvers), MIT License, Copyright (c) 2022 Trickest.
+- The addresses of the drafts (countries/<cc>/draft-scanned.yaml) were read from trickest/resolvers
+  (https://github.com/trickest/resolvers) at commit 6047aa832a85852caa6ec7d0c2e071bd823a749e, MIT License,
+  Copyright (c) 2022 Trickest; they were sorted into countries by DB-IP IP to Country Lite (CC BY 4.0, IP
+  Geolocation by DB-IP, https://db-ip.com, built 2026-11-01).
 - Each entry's sources are the works it cites; the lists give their URLs, not their text.
 
 No IP-to-ASN database is distributed here. nrcheck reads one the user downloads (README.md, «ASN databases»).

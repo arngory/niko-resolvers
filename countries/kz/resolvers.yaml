@@ -21,4 +21,6 @@ excluded:
   - name: open resolvers on wirewiki's Kazakhstan page, Gcore's Almaty node among them
     reason: found by a scanner, and wirewiki's terms forbid scraping its pages; most are in access networks
   - name: resolvers of AO "State Technical Service" (AS207966)
-    reason: run by a state body; left out even of the drafts
+    reason: run by a state body; left out even of the drafts (none of them is in trickest/resolvers either)
+  - name: open resolvers of trickest/resolvers in access networks
+    reason: most likely subscribers' routers; two in hosting and business networks are in draft-scanned.yaml

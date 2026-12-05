@@ -117,7 +117,10 @@ type DraftSource struct {
 	Type string `yaml:"type"` // scanner
 	Name string `yaml:"name"`
 	URL  string `yaml:"url"`
-	Seen string `yaml:"seen"` // the day the list was read with the address in it
+	// Commit pins the list's version, when it lives in a git repository
+	Commit string `yaml:"commit,omitempty"`
+	// Seen is the date of the list's version the address was read from
+	Seen string `yaml:"seen"`
 }
 
 // ASKind is a line of data/as-kinds.yaml.
@@ -139,6 +142,7 @@ var (
 
 	idRe       = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 	ccRe       = regexp.MustCompile(`^[a-z]{2}$`)
+	commitRe   = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	hostnameRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
 )
 
@@ -551,6 +555,9 @@ func checkDrafts(cc string, f *DraftFile, kinds map[int]ASKind) []error {
 		}
 		if strings.TrimSpace(d.Source.Name) == "" || !strings.HasPrefix(d.Source.URL, "https://") {
 			bad("%s: source needs the scanner's name and an https URL", at)
+		}
+		if d.Source.Commit != "" && !commitRe.MatchString(d.Source.Commit) {
+			bad("%s: source.commit is a full commit hash", at)
 		}
 		if err := checkDate(d.Source.Seen); err != nil {
 			bad("%s: source.seen: %v", at, err)
