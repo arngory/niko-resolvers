@@ -6,7 +6,8 @@ Curated lists of DNS resolvers for DNS tunnels (dnstt, MasterDnsVPN, slipstream)
 check them from where you are and to send your results back by pull request.
 
 **Status: first version.** The lists hold what a desk study of 2026-12-05 could back with a source. Nothing consumes
-them yet; whether [Niko](https://github.com/arngory/niko) will, and whether the lists get signed, is open.
+them yet. [Niko](https://github.com/arngory/niko) is to read them as signed releases, built by `nrcheck build`:
+[docs/RELEASES.md](docs/RELEASES.md) (a draft; no release is tagged yet).
 
 ## Layout
 
@@ -17,6 +18,10 @@ them yet; whether [Niko](https://github.com/arngory/niko) will, and whether the 
 | drafts: open resolvers found by scanners | `countries/<cc>/draft-scanned.yaml` |
 | what kind of network an AS is (for the drafts) | `data/as-kinds.yaml` |
 | results of runs | `measurements/<cc>/<date>-<label>.jsonl` and its `.md` summary |
+| results of tunnel sessions | `measurements/<cc>/<date>-<label>.tunnel.yaml` |
+| the registry of vantage points whose measurements count (the owner's) | `data/vantages.yaml` |
+| the release signing key | `keys/resolvers.pub` |
+| the release format | [docs/RELEASES.md](docs/RELEASES.md) |
 | the tool | `cmd/nrcheck`, `internal/` |
 
 A country file also has `notes` (what is known of DNS control there, with dates), `also` (entries of other lists
@@ -105,7 +110,9 @@ go build -o nrcheck ./cmd/nrcheck
 ./nrcheck check -country ru -vantage-kind mobile -vantage-label mts-msk -vantage-operator MTS -vantage-asn 8359
 ```
 
-`check` writes `measurements/ru/<date>-mts-msk.jsonl` and its `.md` summary. Options:
+`check` writes `measurements/ru/<date>-mts-msk.jsonl` and its `.md` summary. `nrcheck build -o DIR -epoch E -version
+N -built UNIX` writes a release's `resolvers.json` and unsigned `manifest.json` ([docs/RELEASES.md](docs/RELEASES.md)
+§9). Options of `check`:
 
 | Option | What |
 |---|---|
@@ -183,7 +190,12 @@ The `asn` fields of the lists are DB-IP IP to ASN Lite's (snapshot of 2026-11-01
 date, vantage, options), the controls (`type: control`), then for each endpoint its results (`type: result`, one per
 query: check, status, rcode, time, answers, exit, ECS, probe) and its end (`type: endpoint`: queries, why it stopped),
 and the end of the run (`type: end`). `nrcheck summarize` writes the `.md`; `nrcheck validate` checks that the two
-agree. See [measurements/README.md](measurements/README.md).
+agree.
+
+`measurements/<cc>/<date>-<label>.tunnel.yaml`, written by hand: what real tunnel sessions (dnstt, MasterDnsVPN,
+slipstream) through entries of the lists did from a vantage point, at most 50 queries a second and 15 minutes a
+session. A release takes its summaries from both files ([docs/RELEASES.md](docs/RELEASES.md) §4). See
+[measurements/README.md](measurements/README.md).
 
 ## Contributing
 
@@ -194,7 +206,8 @@ Pull requests with servers and with results are welcome: [CONTRIBUTING.md](CONTR
 - results: run `nrcheck check`, read the `.jsonl` and `.md` it wrote, make sure no address of yours is in them, and
   open a pull request with both files.
 
-CI runs `go vet`, `go test`, `nrcheck validate` and gitleaks on every pull request.
+CI runs `go vet`, `go test`, `nrcheck validate`, `nrcheck build`, `nrcheck authorship` and gitleaks on every pull
+request.
 
 ## Licenses
 

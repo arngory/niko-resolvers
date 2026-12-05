@@ -8,6 +8,9 @@
 //	nrcheck list -country ru [-include-draft]
 //	nrcheck summarize [-o file.md] run.jsonl
 //	nrcheck validate
+//	nrcheck build -o DIR -epoch E -version N -built UNIX
+//	nrcheck authorship -base VANTAGES.yaml -head-registry VANTAGES.yaml -base-tree DIR -author-id ID -owner-id ID
+//	    -- CHANGED-FILE...
 package main
 
 import (
@@ -17,10 +20,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"net/netip"
 	"os"
 	"os/signal"
+	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -30,6 +36,7 @@ import (
 	"github.com/arngory/niko-resolvers/internal/dnsprobe"
 	"github.com/arngory/niko-resolvers/internal/lists"
 	"github.com/arngory/niko-resolvers/internal/record"
+	"github.com/arngory/niko-resolvers/internal/release"
 	"github.com/arngory/niko-resolvers/internal/validate"
 )
 
@@ -55,6 +62,10 @@ func main() {
 		err = cmdSummarize(os.Args[2:])
 	case "validate":
 		err = cmdValidate(os.Args[2:], os.Stdout)
+	case "build":
+		err = cmdBuild(os.Args[2:], os.Stdout)
+	case "authorship":
+		err = cmdAuthorship(os.Args[2:], os.Stdout)
 	case "version":
 		fmt.Println("nrcheck", version)
 	case "help", "-h", "-help", "--help":
@@ -75,6 +86,8 @@ func usage(w io.Writer) {
   nrcheck list -country CC [-include-draft]
   nrcheck summarize [-o FILE.md] RUN.jsonl
   nrcheck validate
+  nrcheck build -o DIR -epoch E -version N -built UNIX
+  nrcheck authorship -base VANTAGES.yaml -head-registry VANTAGES.yaml -base-tree DIR -author-id ID -owner-id ID -- FILE...
   nrcheck version
 Run "nrcheck check -h" for the options of check. README.md has the rest.
 `)
@@ -473,4 +486,144 @@ func cmdValidate(args []string, w io.Writer) error {
 	}
 	fmt.Fprintln(w, "ok")
 	return nil
+}
+
+// cmdBuild writes a release's resolvers.json and its unsigned manifest.json (docs/RELEASES.md). Every number is
+// given: nothing is read from the clock, so a build is the same from the same checkout.
+func cmdBuild(args []string, w io.Writer) error {
+	fs := flag.NewFlagSet("build", flag.ContinueOnError)
+	root := fs.String("root", ".", "the checkout of niko-resolvers")
+	out := fs.String("o", "", "the directory to write resolvers.json and manifest.json to")
+	epoch := fs.Int64("epoch", -1, "the release's epoch (0 for test vectors only)")
+	ver := fs.Int64("version", 0, "the release's version within its epoch, from 1")
+	built := fs.Int64("built", 0, "the build's time, unix seconds: the built commit's time (git show -s --format=%ct)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() > 0 || *out == "" || *epoch < 0 || *ver == 0 || *built == 0 {
+		return errors.New("build takes -o, -epoch, -version and -built, and no other arguments")
+	}
+	warns, err := release.Write(*root, *out, *epoch, *ver, *built)
+	if err != nil {
+		return err
+	}
+	for _, s := range warns {
+		fmt.Fprintln(os.Stderr, "nrcheck build: warning:", s)
+	}
+	fmt.Fprintf(w, "wrote %s and %s (unsigned) to %s\n", release.DataName, release.ManifestName, *out)
+	return nil
+}
+
+// registryPath is the registry of vantage points, the owner's alone to change.
+const registryPath = "data/vantages.yaml"
+
+// measurementRe is a measurement file's path: its label is the third group.
+var measurementRe = regexp.MustCompile(`^measurements/[a-z]{2}/(\d{4}-\d{2}-\d{2})-([a-z0-9][a-z0-9-]{0,39})(\.jsonl|\.md|\.tunnel\.yaml)$`)
+
+// cmdAuthorship binds measurements to their registered submitters (docs/RELEASES.md «Outside contributions»): CI
+// runs it on a pull request with the registry as the base branch has it and as the pull request has it, the base's
+// tree, the numeric GitHub ids of the pull request's author and of the repository's owner, and the files the pull
+// request adds, changes or deletes.
+func cmdAuthorship(args []string, w io.Writer) error {
+	fs := flag.NewFlagSet("authorship", flag.ContinueOnError)
+	base := fs.String("base", "", "the registry of vantage points as the base branch has it (an empty file: none)")
+	head := fs.String("head-registry", "", "the registry as the pull request has it (an empty file: none)")
+	tree := fs.String("base-tree", "", "a checkout of the base branch")
+	author := fs.Int64("author-id", 0, "the pull request author's numeric GitHub id")
+	owner := fs.Int64("owner-id", 0, "the repository owner's numeric GitHub id")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *base == "" || *head == "" || *tree == "" || *author <= 0 || *owner <= 0 {
+		return errors.New("authorship takes -base, -head-registry, -base-tree, -author-id and -owner-id, then the changed files")
+	}
+	var regs [2]map[string]lists.Vantage
+	for i, path := range []string{*base, *head} {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if regs[i], err = lists.ParseVantages(b); err != nil {
+			return fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	labels, err := baseLabels(*tree)
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(authorship(regs[0], *author, *owner, fs.Args()), registration(regs[0], regs[1], labels)); err != nil {
+		return err
+	}
+	fmt.Fprintf(w, "authorship: ok, %d changed files\n", fs.NArg())
+	return nil
+}
+
+// baseLabels are the labels of every measurement file in the base's tree, of any country and date.
+func baseLabels(tree string) (map[string]bool, error) {
+	out := map[string]bool{}
+	dirs, err := os.ReadDir(filepath.Join(tree, "measurements"))
+	if err != nil {
+		return nil, fmt.Errorf("-base-tree: %w", err)
+	}
+	for _, d := range dirs {
+		if !d.IsDir() {
+			continue
+		}
+		files, err := os.ReadDir(filepath.Join(tree, "measurements", d.Name()))
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range files {
+			if _, label, ok := record.SplitName(f.Name()); ok {
+				out[label] = true
+			}
+		}
+	}
+	return out, nil
+}
+
+// registration: a label the pull request registers is fresh, with no measurement file in the base at all (any
+// country, any date), so that nobody can file under it ahead of its registration and have that count; and a
+// registered entry never changes but by removal (its note aside): a new account or since would hand its history to
+// someone else, a new contributor or AS would count its past files again (one person's two labels as "two
+// contributors"). A fix is a removal and a fresh label.
+// Files the same pull request adds under a new label are the owner's, who alone may change the registry.
+func registration(base, head map[string]lists.Vantage, baseLabels map[string]bool) error {
+	var errs []error
+	for _, label := range slices.Sorted(maps.Keys(head)) {
+		h := head[label]
+		b, ok := base[label]
+		b.Note, h.Note = "", ""
+		switch {
+		case !ok && baseLabels[label]:
+			errs = append(errs, fmt.Errorf("%s: the label already has measurements in the base: register a fresh label", label))
+		case ok && b != h:
+			errs = append(errs, fmt.Errorf("%s: a registered entry does not change: remove it and register a fresh label", label))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// authorship: a change of the registry is the owner's; a measurement file under a registered label is its
+// registered account's. Accounts compare by numeric id, never by login, which can be renamed and taken by someone
+// else. Other files are anyone's.
+func authorship(reg map[string]lists.Vantage, author, owner int64, files []string) error {
+	var errs []error
+	for _, f := range files {
+		f = path.Clean(filepath.ToSlash(f))
+		if f == registryPath {
+			if author != owner {
+				errs = append(errs, fmt.Errorf("%s: only the owner changes the registry of vantage points", f))
+			}
+			continue
+		}
+		m := measurementRe.FindStringSubmatch(f)
+		if m == nil {
+			continue
+		}
+		if v, ok := reg[m[2]]; ok && author != v.GitHubID {
+			errs = append(errs, fmt.Errorf("%s: the label %s is registered to another GitHub account than this pull request's author", f, m[2]))
+		}
+	}
+	return errors.Join(errs...)
 }

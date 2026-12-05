@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/arngory/niko-resolvers/internal/record"
 )
 
 // Countries are the countries the repository has lists for. A new country is a directory under countries/ and a
@@ -146,17 +148,65 @@ var (
 	hostnameRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
 )
 
+// Project is the contributor of the project's own vantage points in data/vantages.yaml.
+const Project = "project"
+
+// Vantage is a line of data/vantages.yaml, the registry of vantage points whose measurements count towards a release
+// (docs/RELEASES.md «Outside contributions»). Only the owner changes it: what a measurement file says of its own
+// vantage is the submitter's word, so the registry, not the file, says who made it and from which AS.
+type Vantage struct {
+	Label   string `yaml:"label"`
+	Country string `yaml:"country"`
+	Kind    string `yaml:"kind"`
+	// Contributor is a short handle the owner assigns; "project" for the project's own
+	Contributor string `yaml:"contributor"`
+	// GitHubID is the numeric GitHub user id whose pull requests alone may add, change or delete measurements under
+	// this label (nrcheck authorship); the owner's for a project vantage point. An id, not a login: a login can be
+	// renamed and then taken by someone else. GitHub, the login, is for people reading the file only
+	GitHubID int64  `yaml:"github_id"`
+	GitHub   string `yaml:"github"`
+	// ASN is required for an outside vantage point and refused for a project one: the AS of the project's hosting VPS
+	// would name its hoster and narrow down the server
+	ASN int `yaml:"asn,omitempty"`
+	// Since is the day the owner registered the label, YYYY-MM-DD: measurements dated before it never count, so files
+	// filed early under a label someone hoped to be given stay without weight
+	Since string `yaml:"since"`
+	Note  string `yaml:"note,omitempty"`
+}
+
+var (
+	contributorRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+	loginRe       = regexp.MustCompile(`^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$`)
+)
+
+// ParseVantages reads a registry of vantage points (data/vantages.yaml) from its bytes; empty bytes are an empty
+// registry.
+func ParseVantages(b []byte) (map[string]Vantage, error) {
+	out := map[string]Vantage{}
+	if len(bytes.TrimSpace(b)) == 0 {
+		return out, nil
+	}
+	var vs []Vantage
+	if err := decodeBytes(b, &vs); err != nil {
+		return nil, err
+	}
+	return out, errors.Join(checkVantages(vs, out)...)
+}
+
 // Repo is everything the lists hold, read from a checkout's root.
 type Repo struct {
 	Root    string
 	Lists   map[string]*File      // by country, and "global"
 	Drafts  map[string]*DraftFile // by country
 	ASKinds map[int]ASKind
+	// Vantages is the registry of vantage points, by label
+	Vantages map[string]Vantage
 }
 
 // Load reads the lists under root and checks them; the error lists every problem found.
 func Load(root string) (*Repo, error) {
-	r := &Repo{Root: root, Lists: map[string]*File{}, Drafts: map[string]*DraftFile{}, ASKinds: map[int]ASKind{}}
+	r := &Repo{Root: root, Lists: map[string]*File{}, Drafts: map[string]*DraftFile{}, ASKinds: map[int]ASKind{},
+		Vantages: map[string]Vantage{}}
 	var errs []error
 	add := func(path string, err error) {
 		if err != nil {
@@ -171,6 +221,19 @@ func Load(root string) (*Repo, error) {
 	} else {
 		for _, err := range checkASKinds(kinds, r.ASKinds) {
 			add(kindsPath, err)
+		}
+	}
+
+	// the registry of vantage points: none yet is an empty list; a checkout without the file has none
+	vpath := filepath.Join(root, "data", "vantages.yaml")
+	if _, err := os.Stat(vpath); err == nil {
+		var vs []Vantage
+		if err := decode(vpath, &vs); err != nil {
+			add(vpath, err)
+		} else {
+			for _, err := range checkVantages(vs, r.Vantages) {
+				add(vpath, err)
+			}
 		}
 	}
 
@@ -240,6 +303,10 @@ func decode(path string, v any) error {
 	if err != nil {
 		return err
 	}
+	return decodeBytes(b, v)
+}
+
+func decodeBytes(b []byte, v any) error {
 	dec := yaml.NewDecoder(bytes.NewReader(b))
 	dec.KnownFields(true)
 	if err := dec.Decode(v); err != nil {
@@ -272,6 +339,48 @@ func checkASKinds(kinds []ASKind, out map[int]ASKind) []error {
 			errs = append(errs, fmt.Errorf("%s: entries go by AS number, ascending", at))
 		}
 		out[k.ASN] = k
+	}
+	return errs
+}
+
+func checkVantages(vs []Vantage, out map[string]Vantage) []error {
+	var errs []error
+	for i, p := range vs {
+		at := fmt.Sprintf("entry %d (%s)", i+1, p.Label)
+		if !record.LabelRe.MatchString(p.Label) {
+			errs = append(errs, fmt.Errorf("%s: label must match %s", at, record.LabelRe))
+		}
+		if _, dup := out[p.Label]; dup {
+			errs = append(errs, fmt.Errorf("%s: listed twice", at))
+		}
+		if !ccRe.MatchString(p.Country) {
+			errs = append(errs, fmt.Errorf("%s: country must be two lower-case letters", at))
+		}
+		if !slices.Contains(record.VantageKinds, p.Kind) {
+			errs = append(errs, fmt.Errorf("%s: kind %q is not one of %v", at, p.Kind, record.VantageKinds))
+		}
+		if err := checkDate(p.Since); err != nil {
+			errs = append(errs, fmt.Errorf("%s: since: %v", at, err))
+		}
+		if !loginRe.MatchString(p.GitHub) {
+			errs = append(errs, fmt.Errorf("%s: github must be a GitHub login", at))
+		}
+		if p.GitHubID <= 0 {
+			errs = append(errs, fmt.Errorf("%s: github_id must be the account's numeric id", at))
+		}
+		if !contributorRe.MatchString(p.Contributor) {
+			errs = append(errs, fmt.Errorf("%s: contributor must match %s", at, contributorRe))
+		}
+		switch {
+		case p.Contributor == Project && p.ASN != 0:
+			errs = append(errs, fmt.Errorf("%s: no asn: a project vantage point never names its AS", at))
+		case p.Contributor != Project && p.ASN <= 0:
+			errs = append(errs, fmt.Errorf("%s: an outside vantage point needs its asn", at))
+		}
+		if containsAddr(p.Note) {
+			errs = append(errs, fmt.Errorf("%s: no address in the note", at))
+		}
+		out[p.Label] = p
 	}
 	return errs
 }
@@ -483,6 +592,12 @@ func checkAddr(a netip.Addr, access string) error {
 func IsPrivate(a netip.Addr) bool {
 	a = a.Unmap()
 	return a.IsPrivate() || netip.MustParsePrefix("100.64.0.0/10").Contains(a)
+}
+
+// SplitHostPort splits host[:port] (an IPv6 address in brackets when it has a port) as the lists write it, with
+// defPort when there is no port.
+func SplitHostPort(s string, defPort uint16) (string, uint16, error) {
+	return splitHostPort(s, defPort)
 }
 
 func splitHostPort(s string, defPort uint16) (string, uint16, error) {

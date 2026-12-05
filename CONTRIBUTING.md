@@ -5,6 +5,19 @@ an address a scanner found; results go in as the `.jsonl` and `.md` that `nrchec
 them and made sure no address of yours is in them. One pull request per change. Details below, and in
 [README.md](README.md).
 
+**Releases and outside contributions** ([docs/RELEASES.md](docs/RELEASES.md) §5): a new resolver from a contributor
+enters with `access: unknown`. It gets into a signed release only after an OK measurement (a dnsprobe small probe
+that came back, or a tunnel session that worked) from a vantage point the project runs, or from two registered
+vantage points with different contributors and different ASes; then a maintainer may make it `public`. Vantage
+points are registered in `data/vantages.yaml` by the owner only, each in a pull request of its own, with the GitHub
+account (by its numeric id) that alone may then submit under that label (CI checks the pull request's author), and
+the day it was registered: only later measurements count; a measurement under an
+unregistered label is welcome as information but does not count. A measurement brings only its vantage's kind, country, AS and date into a release, never your address.
+Tunnel sessions go in `measurements/<cc>/<date>-<label>.tunnel.yaml` ([measurements/README.md](measurements/README.md)),
+at most 50 queries a second and 15 minutes each. CI validates entries and measurements alike. The threshold keeps a
+logging or poisoning resolver from getting in on its own word; the client's per-network dnsprobe-v1 check is the
+second line.
+
 Коротко: короткая ветка от `main` → pull request → зелёные проверки → слияние (squash).
 
 ## Ветки и pull request

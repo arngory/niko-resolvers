@@ -203,3 +203,26 @@ func TestRepositoryLists(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestVantages(t *testing.T) {
+	for body, want := range map[string]string{
+		"- label: proj-1\n  country: ru\n  kind: hosting\n  contributor: project\n  github: the-owner\n  github_id: 1000\n  since: 2026-12-01\n":                         "",
+		"- label: alice-1\n  country: ru\n  kind: mobile\n  contributor: alice\n  github: alice-gh\n  github_id: 2001\n  since: 2026-12-01\n  asn: 64500\n":              "",
+		"- label: proj-1\n  country: ru\n  kind: hosting\n  contributor: project\n  github: the-owner\n  github_id: 1000\n  since: 2026-12-01\n  asn: 64500\n":           "no asn",
+		"- label: alice-1\n  country: ru\n  kind: mobile\n  contributor: alice\n  github: alice-gh\n  github_id: 2001\n  since: 2026-12-01\n":                            "needs its asn",
+		"- label: alice-1\n  country: ru\n  kind: mobile\n  asn: 64500\n":                                                                                                "contributor",
+		"- label: proj-1\n  country: ru\n  kind: satellite\n  contributor: project\n  github: the-owner\n  github_id: 1000\n  since: 2026-12-01\n":                       "kind",
+		"- label: Proj 1\n  country: ru\n  kind: hosting\n  contributor: project\n  github: the-owner\n  github_id: 1000\n  since: 2026-12-01\n":                         "label",
+		"- label: proj-1\n  country: ru\n  kind: hosting\n  contributor: project\n  github: the-owner\n  github_id: 1000\n  since: 2026-12-01\n  note: at 203.0.113.1\n": "no address",
+	} {
+		root := writeRepo(t, goodEntry, "")
+		os.WriteFile(filepath.Join(root, "data", "vantages.yaml"), []byte(body), 0o644)
+		_, err := Load(root)
+		switch {
+		case want == "" && err != nil:
+			t.Errorf("%q: %v", body, err)
+		case want != "" && (err == nil || !strings.Contains(err.Error(), want)):
+			t.Errorf("%q: err %v, want %q", body, err, want)
+		}
+	}
+}
