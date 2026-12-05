@@ -60,6 +60,10 @@ sessions:
     note: pages loaded; answers slowed after a minute   # optional, up to 200 characters, no address
 ```
 
+A file under one of the project's labels (`contributor: project` in `data/vantages.yaml`) has no `asn` and no
+`operator`, and is merged only from the owner's or the project's own pull requests. A file under a label that is not
+registered is fine: it stays here as information but never counts towards a release.
+
 A session is a real use of the tunnel at a modest rate, **never a flood**: at most 50 queries a second to one resolver
 address and 15 minutes, one session at a time through one resolver (docs/RELEASES.md §4.3). `nrcheck validate` checks
 the format, the name, the entries and endpoints, the caps and that no address is in the file but an endpoint's.
@@ -70,7 +74,7 @@ Per entry and per `<date>-<label>`, the release's summary (docs/RELEASES.md §4.
 
 | Summary key | From |
 |---|---|
-| `vantage` | `kind`, `country`, `asn`, and `project` if `data/project-vantages.yaml` lists the label with the same country, kind and AS; never the label or operator |
+| `vantage` | only for a vantage point registered in `data/vantages.yaml` with the same country and kind (and AS, for an outside one): `kind`, `country`, and the registry's `asn`, or `project: true` and no AS for the project's own; never the label, operator or contributor |
 | `probe_small`, `probe_large`, `max_answer`, `edns`, `case0x20` | the run's `probe-small` and `probe-large` results (`probe`, `txt_bytes`, `edns`, `case0x20`) |
 | `udp`, `tcp` | whether a query of the run over that transport got an answer |
 | `intercepted` | the run's `control` lines |

@@ -148,16 +148,25 @@ var (
 	hostnameRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
 )
 
-// ProjectVantage is a line of data/project-vantages.yaml: a vantage point the project itself runs. A measurement
-// from one counts alone towards a release (docs/RELEASES.md «Outside contributions»); one from anyone else needs a
-// second from another AS. The file is the owner's to change.
-type ProjectVantage struct {
+// Project is the contributor of the project's own vantage points in data/vantages.yaml.
+const Project = "project"
+
+// Vantage is a line of data/vantages.yaml, the registry of vantage points whose measurements count towards a release
+// (docs/RELEASES.md «Outside contributions»). Only the owner changes it: what a measurement file says of its own
+// vantage is the submitter's word, so the registry, not the file, says who made it and from which AS.
+type Vantage struct {
 	Label   string `yaml:"label"`
 	Country string `yaml:"country"`
 	Kind    string `yaml:"kind"`
-	ASN     int    `yaml:"asn"`
-	Note    string `yaml:"note,omitempty"`
+	// Contributor is a short handle the owner assigns; "project" for the project's own
+	Contributor string `yaml:"contributor"`
+	// ASN is required for an outside vantage point and refused for a project one: the AS of the project's hosting VPS
+	// would name its hoster and narrow down the server
+	ASN  int    `yaml:"asn,omitempty"`
+	Note string `yaml:"note,omitempty"`
 }
+
+var contributorRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 
 // Repo is everything the lists hold, read from a checkout's root.
 type Repo struct {
@@ -165,14 +174,14 @@ type Repo struct {
 	Lists   map[string]*File      // by country, and "global"
 	Drafts  map[string]*DraftFile // by country
 	ASKinds map[int]ASKind
-	// Project are the project's own vantage points, by label
-	Project map[string]ProjectVantage
+	// Vantages is the registry of vantage points, by label
+	Vantages map[string]Vantage
 }
 
 // Load reads the lists under root and checks them; the error lists every problem found.
 func Load(root string) (*Repo, error) {
 	r := &Repo{Root: root, Lists: map[string]*File{}, Drafts: map[string]*DraftFile{}, ASKinds: map[int]ASKind{},
-		Project: map[string]ProjectVantage{}}
+		Vantages: map[string]Vantage{}}
 	var errs []error
 	add := func(path string, err error) {
 		if err != nil {
@@ -190,15 +199,15 @@ func Load(root string) (*Repo, error) {
 		}
 	}
 
-	// the project's vantage points: none yet is an empty list; a checkout without the file has none
-	projPath := filepath.Join(root, "data", "project-vantages.yaml")
-	if _, err := os.Stat(projPath); err == nil {
-		var proj []ProjectVantage
-		if err := decode(projPath, &proj); err != nil {
-			add(projPath, err)
+	// the registry of vantage points: none yet is an empty list; a checkout without the file has none
+	vpath := filepath.Join(root, "data", "vantages.yaml")
+	if _, err := os.Stat(vpath); err == nil {
+		var vs []Vantage
+		if err := decode(vpath, &vs); err != nil {
+			add(vpath, err)
 		} else {
-			for _, err := range checkProject(proj, r.Project) {
-				add(projPath, err)
+			for _, err := range checkVantages(vs, r.Vantages) {
+				add(vpath, err)
 			}
 		}
 	}
@@ -305,9 +314,9 @@ func checkASKinds(kinds []ASKind, out map[int]ASKind) []error {
 	return errs
 }
 
-func checkProject(proj []ProjectVantage, out map[string]ProjectVantage) []error {
+func checkVantages(vs []Vantage, out map[string]Vantage) []error {
 	var errs []error
-	for i, p := range proj {
+	for i, p := range vs {
 		at := fmt.Sprintf("entry %d (%s)", i+1, p.Label)
 		if !record.LabelRe.MatchString(p.Label) {
 			errs = append(errs, fmt.Errorf("%s: label must match %s", at, record.LabelRe))
@@ -321,8 +330,14 @@ func checkProject(proj []ProjectVantage, out map[string]ProjectVantage) []error 
 		if !slices.Contains(record.VantageKinds, p.Kind) {
 			errs = append(errs, fmt.Errorf("%s: kind %q is not one of %v", at, p.Kind, record.VantageKinds))
 		}
-		if p.ASN <= 0 {
-			errs = append(errs, fmt.Errorf("%s: asn must be positive", at))
+		if !contributorRe.MatchString(p.Contributor) {
+			errs = append(errs, fmt.Errorf("%s: contributor must match %s", at, contributorRe))
+		}
+		switch {
+		case p.Contributor == Project && p.ASN != 0:
+			errs = append(errs, fmt.Errorf("%s: no asn: a project vantage point never names its AS", at))
+		case p.Contributor != Project && p.ASN <= 0:
+			errs = append(errs, fmt.Errorf("%s: an outside vantage point needs its asn", at))
 		}
 		if containsAddr(p.Note) {
 			errs = append(errs, fmt.Errorf("%s: no address in the note", at))

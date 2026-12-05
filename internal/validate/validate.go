@@ -84,6 +84,7 @@ func Measurement(repo *lists.Repo, cc, path string) error {
 	}
 	errs = append(errs, run.Check()...)
 	h := run.Header
+	errs = append(errs, projectVantage(repo, h.Vantage)...)
 	if h.Vantage.Country != cc {
 		errs = append(errs, fmt.Errorf("vantage country %q in measurements/%s", h.Vantage.Country, cc))
 	}
@@ -123,6 +124,7 @@ func Tunnel(repo *lists.Repo, cc, path string) error {
 	}
 	errs := t.Check()
 	v := t.Vantage
+	errs = append(errs, projectVantage(repo, v)...)
 	if v.Country != cc {
 		errs = append(errs, fmt.Errorf("vantage country %q in measurements/%s", v.Country, cc))
 	}
@@ -163,6 +165,24 @@ func Tunnel(repo *lists.Repo, cc, path string) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// projectVantage: a measurement under a project vantage point's label is that vantage point, and names neither its
+// AS nor its operator, which would name the hoster (docs/RELEASES.md «Outside contributions»). Other labels, in the
+// registry or not, are not refused: a measurement that does not match its registry line only does not count.
+func projectVantage(repo *lists.Repo, v record.Vantage) []error {
+	p, ok := repo.Vantages[v.Label]
+	if !ok || p.Contributor != lists.Project {
+		return nil
+	}
+	var errs []error
+	if v.ASN != 0 || v.Operator != "" {
+		errs = append(errs, fmt.Errorf("%s is a project vantage point's label: no asn and no operator", v.Label))
+	}
+	if v.Country != p.Country || v.Kind != p.Kind {
+		errs = append(errs, fmt.Errorf("%s is a project vantage point's label: country %s and kind %s", v.Label, p.Country, p.Kind))
+	}
+	return errs
 }
 
 // known checks that a result names an entry of the lists, or an explicit address.

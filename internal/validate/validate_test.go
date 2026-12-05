@@ -178,6 +178,28 @@ func TestTunnel(t *testing.T) {
 			}
 		})
 	}
+	// under a project label: no AS, no operator, the project's country and kind; in a run and in a tunnel file
+	project := *repo
+	project.Vantages = map[string]lists.Vantage{"test-msk": {Label: "test-msk", Country: "ru", Kind: "mobile", Contributor: "project"}}
+	for _, tc := range []struct{ from, to string }{
+		{"operator: Example, asn: 64500", "asn: 64500"},
+		{"operator: Example, asn: 64500", "operator: Example"},
+		{"kind: mobile, label: test-msk, operator: Example, asn: 64500", "kind: wired, label: test-msk"},
+	} {
+		path := put(t.TempDir(), "2026-12-05-test-msk.tunnel.yaml", strings.Replace(goodTunnel, tc.from, tc.to, 1))
+		if err := Tunnel(&project, "ru", path); err == nil || !strings.Contains(err.Error(), "project vantage point's label") {
+			t.Errorf("%s: %v", tc.to, err)
+		}
+	}
+	clean := strings.Replace(goodTunnel, "label: test-msk, operator: Example, asn: 64500", "label: test-msk", 1)
+	if err := Tunnel(&project, "ru", put(t.TempDir(), "2026-12-05-test-msk.tunnel.yaml", clean)); err != nil {
+		t.Errorf("a project tunnel file without AS refused: %v", err)
+	}
+	if err := Measurement(&project, "ru", write(t, t.TempDir(), "2026-12-05-test-msk.jsonl", goodRun(), func(s string) string { return s })); err == nil ||
+		!strings.Contains(err.Error(), "project vantage point's label") {
+		t.Errorf("a project run with an AS and operator: %v", err)
+	}
+
 	// the run of the same date and label must have the same vantage
 	dir := t.TempDir()
 	run := goodRun()

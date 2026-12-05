@@ -1,0 +1,17 @@
+# The registry of vantage points whose measurements count towards a release (docs/RELEASES.md «Outside
+# contributions»). Only the owner changes this file, each vantage point in a pull request of its own.
+#
+# - label: a measurement's vantage label; a measurement counts only with this country and kind, and an outside one
+#   only with this asn too. Measurements under labels not listed here stay in measurements/ but never count.
+# - contributor: a short handle the owner assigns, "project" for the project's own vantage points.
+# - asn: required for an outside vantage point; never for a project one (its hoster's AS would narrow down the
+#   server), and a measurement under a project label carries no asn and no operator.
+#
+#   - label: example-msk
+#     country: ru
+#     kind: mobile
+#     contributor: example
+#     asn: 64500
+#
+# None yet.
+[]

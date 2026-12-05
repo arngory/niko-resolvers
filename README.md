@@ -19,7 +19,8 @@ them yet. [Niko](https://github.com/arngory/niko) is to read them as signed rele
 | what kind of network an AS is (for the drafts) | `data/as-kinds.yaml` |
 | results of runs | `measurements/<cc>/<date>-<label>.jsonl` and its `.md` summary |
 | results of tunnel sessions | `measurements/<cc>/<date>-<label>.tunnel.yaml` |
-| the project's own vantage points | `data/project-vantages.yaml` |
+| the registry of vantage points whose measurements count (the owner's) | `data/vantages.yaml` |
+| the release signing key | `keys/resolvers.pub` |
 | the release format | [docs/RELEASES.md](docs/RELEASES.md) |
 | the tool | `cmd/nrcheck`, `internal/` |
 

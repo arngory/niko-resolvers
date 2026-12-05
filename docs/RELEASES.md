@@ -1,7 +1,7 @@
 # Releases: signed resolver lists for Niko
 
 Status: **draft**. The design was agreed between the server lead and the Niko client on 2026-12-05; every decision
-below is of that day unless it says otherwise. Nothing is released yet: the key is the owner's to create, and the
+below is of that day unless it says otherwise. Nothing is released yet: the key of epoch 1 exists (§3.5), and the
 release workflow comes after this document.
 
 A release is the curated lists of this repository built into one file, `resolvers.json`, that Niko can trust: signed,
@@ -248,9 +248,11 @@ The build keeps every class, so a client can decide; Niko excludes `family` and 
 
 | Epoch | Key ID | Public key |
 |---|---|---|
-| 1 | to be added by the owner | to be added by the owner |
+| 1 | `7680551645ED98B5` | `RWS1mO1FFlWAdq8Y9864EFHkBHhA3Mahw/ozTum2XujWOHJ+SFRiNW21` |
 
-The public key goes in `keys/resolvers.pub` of this repository, added by the owner, and in Niko's build.
+Created by the owner on 2026-12-05. The public key is `keys/resolvers.pub` of this repository and goes in Niko's
+build; `go test ./internal/release` checks that the file is a well-formed minisign Ed25519 public key with the ID of
+this table.
 
 ## 4. Measurements in a release
 
@@ -266,11 +268,13 @@ The public key goes in `keys/resolvers.pub` of this repository, added by the own
   address is in it but an endpoint's, the pace caps of §4.3, and that its vantage is the run's of the same date and
   label if there is one.
 
-For each entry, the build makes one summary per `<date>-<label>` that mentions it, from either file or both:
+For each entry, the build makes one summary per `<date>-<label>` that mentions it, from either file or both, **only
+for a registered vantage point** (§5); files under other labels validate and stay in the repository as information,
+but give no summary:
 
 | Key | Type | From |
 |---|---|---|
-| `vantage` | object, required | the file's vantage: `kind` (`hosting` \| `mobile` \| `wired`), `country`, `asn` if given, and `project: true` if it is one of the project's own (§5). **Never** its label, operator name or any address |
+| `vantage` | object, required | the registered vantage point (§5): `kind` (`hosting` \| `mobile` \| `wired`) and `country`; for an outside one the registry's `asn`; for the project's own `project: true` and **no** `asn`. **Never** its label, operator name, contributor or any address |
 | `date` | string, required | the day, `YYYY-MM-DD` |
 | `probe_small`, `probe_large` | boolean | the run's `probe-small`, `probe-large` results: `true` if one came back `ok` (the node's MAC'd answer, of the size asked), `false` if they were sent and none did |
 | `max_answer` | number | the most TXT bytes (the record's strings joined) in an `ok` probe answer: the largest answer the resolver passed intact |
@@ -296,8 +300,8 @@ An entry is in a release when all of these hold:
 - it is in a curated list (`countries/<cc>/resolvers.yaml` or `global/resolvers.yaml`); **never a draft**
   (`draft-scanned.yaml`), and never an address given with `-addr`;
 - `access: public`;
-- its kept summaries include an OK one from a project vantage point, or OK ones from **two outside vantage points in
-  different ASes** (§5).
+- its kept summaries include an OK one from a project vantage point, or OK ones from **two registered vantage points
+  with different contributors and different ASes** (§5).
 
 **No entry has a measurement yet (2026-12-05), so a build today gives an empty list**:
 `{"also":{},"resolvers":[],"v":1}`. Niko keeps its hardcoded map until a release has entries for a country.
@@ -323,7 +327,7 @@ operators and other users of a resolver are not to notice it.
   CONTRIBUTING.md says. It is never in a release until it has an OK measurement from a vantage point the project runs,
   or OK measurements from **two independent contributors in different ASes**; then a maintainer may set it `public`.
 - **A contributed measurement** carries only the vantage kind, country, AS and date into a release, never the
-  contributor's address. `nrcheck check` writes a run in that form, ready for a pull request: no address, subnet, zone
+  contributor's address; a project measurement not even the AS. `nrcheck check` writes a run in that form, ready for a pull request: no address, subnet, zone
   or key of the submitter (README «Privacy»). The label and the optional operator name stay in the repository's file,
   never in a release.
 - **CI validates both**: the entry's format and source, the measurement's format, the absence of addresses and, for a
@@ -333,11 +337,35 @@ operators and other users of a resolver are not to notice it.
   the node's MAC'd answer is not used for the tunnel.
 
 The build applies the same threshold to every entry, the desk study's too: a measurement decides, not who added the
-entry. The project's own vantage points are listed in `data/project-vantages.yaml` (label, country, kind, AS); a
-summary counts as the project's only when its label, country, kind and AS all match a line there. That file is the
-owner's to change, and a measurement that claims a project label comes from the owner or is refused in review: CI
-cannot tell who ran a measurement. "Independent" is checked as far as CI can, by AS: an outside summary without an AS
-does not count.
+entry.
+
+**The registry, `data/vantages.yaml`.** What a measurement file says of its own vantage point is the submitter's word:
+one person could send two files claiming two ASes. So a measurement counts only through the registry, which **only
+the owner changes**:
+
+- each line is a vantage point: `label`, `country`, `kind`, `contributor` (a short handle the owner assigns, `project`
+  for the project's own) and `asn`, **required for an outside vantage point and refused for a project one**;
+- a measurement counts only if its label is in the registry with the same `country` and `kind`, and for an outside
+  vantage point the same `asn`. The AS that counts is the registry's, not the file's;
+- the threshold: one project vantage point, or **two registered vantage points with different `contributor` and
+  different `asn`**. One person with two networks does not reach it, nor two people in one network;
+- **registering a vantage point is a pull request of its own, by the owner**, after the owner has some reason to
+  believe the contributor is distinct from those already registered. That is the owner's judgement; CI cannot check
+  it;
+- files under labels not in the registry are fine: they validate and stay in `measurements/` as information, but
+  never count and never reach a release.
+
+**The project's own vantage points never publish their AS**: the project's Russian vantage point is a hosting VPS,
+whose AS would name the hoster and narrow down the server, so published data calls it only "RU, hosting". A
+measurement file under a project label must carry **no `asn` and no `operator`**, and the project's country and
+kind; `nrcheck validate` refuses it otherwise. A release names such a vantage point `{kind, country, project: true}`.
+
+That opens one risk: anyone can put a project label on a file of their own. The defence is review and ownership: **a
+measurement file under a project label is merged only from a pull request by the owner or from the project's own
+branches**, and review checks that. CI cannot tell who ran a measurement. Whether to enforce it with a CODEOWNERS file
+is the owner's decision.
+
+The per-network dnsprobe-v1 check in the client remains the second line of defence behind all of this.
 
 ## 6. What the engines take
 
@@ -404,7 +432,8 @@ Two ways to keep the key; the choice is the owner's:
    gives the `.minisig` to a second job of the run, in `resolvers-release`, which rebuilds, verifies the signature,
    commits it and tags.
 
-Not in this repository yet: the workflow comes once the owner has made the key and chosen.
+Not in this repository yet: the key of epoch 1 and the environment `resolvers-release` exist (2026-12-05); the
+workflow comes once the owner has chosen where the key lives.
 
 ### 8.3. Rulesets for the tags
 
@@ -444,3 +473,7 @@ Where the design of 2026-12-05 left a point open or met the repository's format:
 - The tunnel sessions' file is YAML written by hand: nrcheck runs no tunnel.
 - The pace caps of §4.3 (50 queries a second, 15 minutes) are this document's choice; the owner may lower them.
 - `vantage.project` marks the project's own vantage points, so a client can see why an entry passed §4.2.
+- Measurements from unregistered vantage points (or not matching the registry) are left out of releases entirely,
+  not only out of the threshold, so a self-asserted measurement cannot change a client's ranking either.
+- A file under a project label with another country or kind is refused, like one with an `asn` or `operator`; a file
+  under an outside label that disagrees with the registry is only not counted.

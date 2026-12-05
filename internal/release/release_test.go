@@ -44,7 +44,16 @@ func fixture(t *testing.T, ru string) string {
 		}
 	}
 	write("data/as-kinds.yaml", "- asn: 64501\n  name: Example Hosting\n  kind: hosting\n")
-	write("data/project-vantages.yaml", "- label: proj-1\n  country: ru\n  kind: hosting\n  asn: 64500\n")
+	// the owner's registry: alice also runs alice2 in another AS; dave is another person in alice's AS; eve is not
+	// registered
+	write("data/vantages.yaml", `
+- {label: proj-1, country: ru, kind: hosting, contributor: project}
+- {label: alice, country: ru, kind: mobile, contributor: alice, asn: 64501}
+- {label: alice2, country: ru, kind: mobile, contributor: alice, asn: 64599}
+- {label: dave, country: ru, kind: mobile, contributor: dave, asn: 64501}
+- {label: bob, country: ru, kind: wired, contributor: bob, asn: 64502}
+- {label: carol, country: kz, kind: mobile, contributor: carol, asn: 64503}
+`)
 	for _, cc := range lists.Countries {
 		if cc != "ru" && cc != "kz" {
 			write("countries/"+cc+"/resolvers.yaml", "country: "+cc+"\nupdated: 2026-12-05\nnotes: none yet\nresolvers: []\n")
@@ -124,7 +133,7 @@ resolvers:
 		write("measurements/ru/"+date+"-"+label+".md", record.Summary(r))
 	}
 	// the project's vantage point: one OK measurement is enough
-	run("2026-12-01", "proj-1", "hosting", 64500,
+	run("2026-12-01", "proj-1", "hosting", 0,
 		probe("ru", "pub", "1", "ok"), probe("ru", "cust", "2", "ok"), probe("ru", "unk", "3", "ok"),
 		probe("ru", "fails", "5", "unclear"), probe("ru-draft", "d-198-51-100-1", "", "ok"))
 	// outside vantage points: one is not enough, two in different ASes are
@@ -150,6 +159,24 @@ sessions:
     ok: false
     minutes: 5
 `)
+	// each of these entries has alice's OK session and one more that must not count with it
+	session := func(date, vantage string, ids ...string) string {
+		s := "schema: 1\ndate: " + date + "\nvantage: " + vantage + "\nsessions:\n"
+		for _, id := range ids {
+			s += "  - {entry: ru/" + id + ", engine: dnstt, ok: true, minutes: 3}\n"
+		}
+		return s
+	}
+	write("measurements/ru/2026-12-02-alice.tunnel.yaml", session("2026-12-02",
+		"{country: ru, kind: mobile, label: alice, asn: 64501}", "two-as", "same-as", "unregistered", "bad-as"))
+	write("measurements/ru/2026-12-03-alice2.tunnel.yaml", session("2026-12-03",
+		"{country: ru, kind: mobile, label: alice2, asn: 64599}", "two-as")) // the same person in another AS
+	write("measurements/ru/2026-12-03-dave.tunnel.yaml", session("2026-12-03",
+		"{country: ru, kind: mobile, label: dave, asn: 64501}", "same-as")) // another person in the same AS
+	write("measurements/ru/2026-12-03-eve.tunnel.yaml", session("2026-12-03",
+		"{country: ru, kind: mobile, label: eve, asn: 64504}", "unregistered")) // not in the registry
+	write("measurements/ru/2026-12-05-bob.tunnel.yaml", session("2026-12-05",
+		"{country: ru, kind: wired, label: bob, asn: 64999}", "bad-as")) // an AS other than the registry's
 	write("measurements/kz/2026-12-04-carol.tunnel.yaml", `schema: 1
 date: 2026-12-04
 vantage: {country: kz, kind: mobile, label: carol, asn: 64503}
@@ -159,22 +186,13 @@ sessions:
     ok: true
     minutes: 3
 `)
-	// the project's label from another AS is not the project's
-	write("measurements/ru/2026-12-05-proj-1.tunnel.yaml", `schema: 1
-date: 2026-12-05
-vantage: {country: ru, kind: mobile, label: proj-1, asn: 64999}
-sessions:
-  - entry: ru/spoof
-    engine: dnstt
-    ok: true
-    minutes: 3
-`)
 	return root
 }
 
 var allEntries = entry("pub", "public", "1") + entry("cust", "customers", "2") + entry("unk", "unknown", "3") +
 	entry("unmeasured", "public", "4") + entry("fails", "public", "5") + entry("outside-one", "public", "6") +
-	entry("outside-two", "public", "7") + entry("spoof", "public", "8")
+	entry("outside-two", "public", "7") + entry("spoof", "public", "8") + entry("two-as", "public", "9") +
+	entry("same-as", "public", "10") + entry("unregistered", "public", "11") + entry("bad-as", "public", "12")
 
 func TestBuildTakesAndLeaves(t *testing.T) {
 	b, err := Build(fixture(t, allEntries))
@@ -189,8 +207,9 @@ func TestBuildTakesAndLeaves(t *testing.T) {
 	for _, e := range d.Resolvers {
 		got = append(got, e.Country+"/"+e.ID)
 	}
-	// left out: the draft, customers and unknown access, no measurement, a failed probe, one outside vantage, a
-	// vantage that takes the project's label from another AS
+	// left out: the draft, customers and unknown access, no measurement, a failed probe, one outside vantage; and
+	// with a second one that does not count: one contributor in two ASes, two contributors in one AS, an
+	// unregistered label, an AS other than the registry's
 	if want := "global/g ru/outside-two ru/pub"; strings.Join(got, " ") != want {
 		t.Fatalf("entries %v, want %s", got, want)
 	}
@@ -211,13 +230,22 @@ func TestBuildTakesAndLeaves(t *testing.T) {
 		t.Errorf("bob's sessions through global/g: %+v", bob)
 	}
 	pub := d.Resolvers[2].Measurements[0]
-	if !pub.Vantage.Project || !isTrue(pub.ProbeSmall) || pub.ProbeLarge != nil || pub.EDNS != 1232 ||
+	if !pub.Vantage.Project || pub.Vantage.ASN != 0 || !isTrue(pub.ProbeSmall) || pub.ProbeLarge != nil || pub.EDNS != 1232 ||
 		!isTrue(pub.Case0x20) || !isTrue(pub.UDP) || pub.TCP != nil || pub.MaxAnswer != 43 {
 		t.Errorf("ru/pub's run: %+v", pub)
 	}
 	two := d.Resolvers[1].Measurements
 	if len(two) != 2 || two[0].Vantage.Project || two[0].RateQPS != 30 || two[0].Throttled == nil || *two[0].Throttled {
 		t.Errorf("ru/outside-two: %+v", two)
+	}
+	if strings.Contains(string(b), `"project":true`) && strings.Contains(string(b), `"asn":64500,"country":"ru","kind":"hosting"`) {
+		t.Error("a project vantage point with its AS")
+	}
+	// nor does an unregistered vantage point or one that disagrees with the registry
+	for _, s := range []string{"64504", "64999"} {
+		if strings.Contains(string(b), s) {
+			t.Errorf("AS %s is in the release", s)
+		}
 	}
 	// a vantage's label and operator never reach a release
 	for _, s := range []string{"alice", "bob", "carol", "proj-1"} {
@@ -378,5 +406,28 @@ func TestCanonicalRefuses(t *testing.T) {
 func TestRepository(t *testing.T) {
 	if _, err := Build("../.."); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A file under a project label that names an AS, or the project label in another kind, does not build.
+func TestProjectLabelRefused(t *testing.T) {
+	for _, vantage := range []string{
+		"{country: ru, kind: hosting, label: proj-1, asn: 64999}",
+		"{country: ru, kind: hosting, label: proj-1, operator: Example Hosting}",
+		"{country: ru, kind: mobile, label: proj-1}",
+	} {
+		root := fixture(t, allEntries)
+		os.WriteFile(filepath.Join(root, "measurements/ru/2026-12-05-proj-1.tunnel.yaml"), []byte(`schema: 1
+date: 2026-12-05
+vantage: `+vantage+`
+sessions:
+  - entry: ru/spoof
+    engine: dnstt
+    ok: true
+    minutes: 3
+`), 0o644)
+		if _, err := Build(root); err == nil || !strings.Contains(err.Error(), "project vantage point's label") {
+			t.Errorf("%s: %v", vantage, err)
+		}
 	}
 }

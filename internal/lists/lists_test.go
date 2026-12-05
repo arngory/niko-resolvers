@@ -204,19 +204,22 @@ func TestRepositoryLists(t *testing.T) {
 	}
 }
 
-func TestProjectVantages(t *testing.T) {
+func TestVantages(t *testing.T) {
 	for body, want := range map[string]string{
-		"- label: proj-1\n  country: ru\n  kind: hosting\n  asn: 64500\n":                         "",
-		"- label: proj-1\n  country: ru\n  kind: satellite\n  asn: 64500\n":                       "kind",
-		"- label: Proj 1\n  country: ru\n  kind: hosting\n  asn: 64500\n":                         "label",
-		"- label: proj-1\n  country: ru\n  kind: hosting\n":                                       "asn must be positive",
-		"- label: proj-1\n  country: ru\n  kind: hosting\n  asn: 64500\n  note: at 203.0.113.1\n": "no address",
+		"- label: proj-1\n  country: ru\n  kind: hosting\n  contributor: project\n":                         "",
+		"- label: alice-1\n  country: ru\n  kind: mobile\n  contributor: alice\n  asn: 64500\n":             "",
+		"- label: proj-1\n  country: ru\n  kind: hosting\n  contributor: project\n  asn: 64500\n":           "no asn",
+		"- label: alice-1\n  country: ru\n  kind: mobile\n  contributor: alice\n":                           "needs its asn",
+		"- label: alice-1\n  country: ru\n  kind: mobile\n  asn: 64500\n":                                   "contributor",
+		"- label: proj-1\n  country: ru\n  kind: satellite\n  contributor: project\n":                       "kind",
+		"- label: Proj 1\n  country: ru\n  kind: hosting\n  contributor: project\n":                         "label",
+		"- label: proj-1\n  country: ru\n  kind: hosting\n  contributor: project\n  note: at 203.0.113.1\n": "no address",
 	} {
 		root := writeRepo(t, goodEntry, "")
-		os.WriteFile(filepath.Join(root, "data", "project-vantages.yaml"), []byte(body), 0o644)
-		r, err := Load(root)
+		os.WriteFile(filepath.Join(root, "data", "vantages.yaml"), []byte(body), 0o644)
+		_, err := Load(root)
 		switch {
-		case want == "" && (err != nil || r.Project["proj-1"].ASN != 64500):
+		case want == "" && err != nil:
 			t.Errorf("%q: %v", body, err)
 		case want != "" && (err == nil || !strings.Contains(err.Error(), want)):
 			t.Errorf("%q: err %v, want %q", body, err, want)

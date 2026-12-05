@@ -88,10 +88,12 @@ type Measurement struct {
 	UDP         *bool   `json:"udp,omitempty"`
 	Vantage     Vantage `json:"vantage"`
 
-	label string // the vantage's label: which vantage it is, never written
+	label       string // the vantage's label: which vantage it is, never written
+	contributor string // the registry's contributor of the vantage point, never written
 }
 
-// Vantage is a vantage point as a release names it: never its label, operator or address.
+// Vantage is a vantage point as a release names it: never its label, operator or address, and for a project
+// vantage point not its AS either.
 type Vantage struct {
 	ASN     int    `json:"asn,omitempty"`
 	Country string `json:"country"`
@@ -364,7 +366,10 @@ func measurements(repo *lists.Repo, root string) (map[string][]Measurement, erro
 	return out, nil
 }
 
-// summarize turns one vantage's run and tunnel file of one day (either may be nil) into a summary per entry.
+// summarize turns one vantage's run and tunnel file of one day (either may be nil) into a summary per entry. Only a
+// registered vantage point counts (data/vantages.yaml): its label in the registry, with the registry's country and
+// kind, and for an outside one the registry's AS. Any other gives nothing: its files stay in the repository as
+// information, out of releases.
 func summarize(repo *lists.Repo, run *record.Run, tun *record.Tunnel) map[string]Measurement {
 	var v record.Vantage
 	var date string
@@ -373,15 +378,18 @@ func summarize(repo *lists.Repo, run *record.Run, tun *record.Tunnel) map[string
 	} else {
 		v, date = tun.Vantage, tun.Date
 	}
-	p, isProject := repo.Project[v.Label]
-	vant := Vantage{ASN: v.ASN, Country: v.Country, Kind: v.Kind,
-		Project: isProject && p.Country == v.Country && p.Kind == v.Kind && p.ASN == v.ASN}
+	reg, ok := repo.Vantages[v.Label]
+	if !ok || reg.Country != v.Country || reg.Kind != v.Kind || reg.Contributor != lists.Project && reg.ASN != v.ASN {
+		return nil
+	}
+	// a project vantage point is named only as {kind, country, project}; an outside one with the registry's AS
+	vant := Vantage{ASN: reg.ASN, Country: reg.Country, Kind: reg.Kind, Project: reg.Contributor == lists.Project}
 	out := map[string]Measurement{}
 	get := func(ref string) Measurement {
 		if m, ok := out[ref]; ok {
 			return m
 		}
-		return Measurement{Date: date, Vantage: vant, label: v.Label}
+		return Measurement{Date: date, Vantage: vant, label: v.Label, contributor: reg.Contributor}
 	}
 	if run != nil {
 		var intercepted *bool
@@ -472,10 +480,11 @@ func newest(ms []Measurement) []Measurement {
 	return out
 }
 
-// enough: an OK measurement from a vantage point the project runs, or from two outside ones in different ASes
-// (docs/RELEASES.md «Outside contributions»). An outside one with no AS does not count.
+// enough: an OK measurement from a vantage point the project runs, or OK ones from two registered vantage points
+// with different contributors and different ASes (docs/RELEASES.md «Outside contributions»), so that neither one
+// person with two networks nor two people in one network brings a resolver in.
 func enough(ms []Measurement) bool {
-	asns := map[int]bool{}
+	var ok []Measurement
 	for _, m := range ms {
 		if !m.OK() {
 			continue
@@ -483,11 +492,14 @@ func enough(ms []Measurement) bool {
 		if m.Vantage.Project {
 			return true
 		}
-		if m.Vantage.ASN > 0 {
-			asns[m.Vantage.ASN] = true
+		for _, o := range ok {
+			if o.contributor != m.contributor && o.Vantage.ASN != m.Vantage.ASN {
+				return true
+			}
 		}
+		ok = append(ok, m)
 	}
-	return len(asns) >= 2
+	return false
 }
 
 // canonical writes v as canonical JSON (docs/RELEASES.md «Canonical JSON»): keys in bytewise order (the types
