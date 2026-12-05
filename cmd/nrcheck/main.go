@@ -9,6 +9,7 @@
 //	nrcheck summarize [-o file.md] run.jsonl
 //	nrcheck validate
 //	nrcheck build -o DIR -epoch E -version N -built UNIX
+//	nrcheck authorship -base VANTAGES.yaml -author LOGIN -owner LOGIN -- CHANGED-FILE...
 package main
 
 import (
@@ -21,7 +22,9 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -59,6 +62,8 @@ func main() {
 		err = cmdValidate(os.Args[2:], os.Stdout)
 	case "build":
 		err = cmdBuild(os.Args[2:], os.Stdout)
+	case "authorship":
+		err = cmdAuthorship(os.Args[2:], os.Stdout)
 	case "version":
 		fmt.Println("nrcheck", version)
 	case "help", "-h", "-help", "--help":
@@ -80,6 +85,7 @@ func usage(w io.Writer) {
   nrcheck summarize [-o FILE.md] RUN.jsonl
   nrcheck validate
   nrcheck build -o DIR -epoch E -version N -built UNIX
+  nrcheck authorship -base VANTAGES.yaml -author LOGIN -owner LOGIN -- CHANGED-FILE...
   nrcheck version
 Run "nrcheck check -h" for the options of check. README.md has the rest.
 `)
@@ -500,4 +506,62 @@ func cmdBuild(args []string, w io.Writer) error {
 	}
 	fmt.Fprintf(w, "wrote %s and %s (unsigned) to %s\n", release.DataName, release.ManifestName, *out)
 	return nil
+}
+
+// registryPath is the registry of vantage points, the owner's alone to change.
+const registryPath = "data/vantages.yaml"
+
+// measurementRe is a measurement file's path: its label is the third group.
+var measurementRe = regexp.MustCompile(`^measurements/[a-z]{2}/(\d{4}-\d{2}-\d{2})-([a-z0-9][a-z0-9-]{0,39})(\.jsonl|\.md|\.tunnel\.yaml)$`)
+
+// cmdAuthorship binds measurements to their registered submitters (docs/RELEASES.md «Outside contributions»): CI
+// runs it on a pull request with the registry as the base branch has it, the pull request's author and the
+// repository's owner, and the files the pull request adds, changes or deletes.
+func cmdAuthorship(args []string, w io.Writer) error {
+	fs := flag.NewFlagSet("authorship", flag.ContinueOnError)
+	base := fs.String("base", "", "the registry of vantage points as the base branch has it (an empty file: none)")
+	author := fs.String("author", "", "the pull request's author (GitHub login)")
+	owner := fs.String("owner", "", "the repository owner's GitHub login")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *base == "" || *author == "" || *owner == "" {
+		return errors.New("authorship takes -base, -author and -owner, then the changed files")
+	}
+	b, err := os.ReadFile(*base)
+	if err != nil {
+		return err
+	}
+	reg, err := lists.ParseVantages(b)
+	if err != nil {
+		return fmt.Errorf("the base's registry: %w", err)
+	}
+	if err := authorship(reg, *author, *owner, fs.Args()); err != nil {
+		return err
+	}
+	fmt.Fprintf(w, "authorship: ok, %d changed files\n", fs.NArg())
+	return nil
+}
+
+// authorship: a change of the registry is the owner's; a measurement file under a registered label is its
+// registered login's. Logins compare as GitHub compares them, without case. Other files are anyone's.
+func authorship(reg map[string]lists.Vantage, author, owner string, files []string) error {
+	var errs []error
+	for _, f := range files {
+		f = path.Clean(filepath.ToSlash(f))
+		if f == registryPath {
+			if !strings.EqualFold(author, owner) {
+				errs = append(errs, fmt.Errorf("%s: only the owner changes the registry of vantage points", f))
+			}
+			continue
+		}
+		m := measurementRe.FindStringSubmatch(f)
+		if m == nil {
+			continue
+		}
+		if v, ok := reg[m[2]]; ok && !strings.EqualFold(author, v.GitHub) {
+			errs = append(errs, fmt.Errorf("%s: the label %s is registered to another GitHub account than this pull request's author", f, m[2]))
+		}
+	}
+	return errors.Join(errs...)
 }

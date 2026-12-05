@@ -60,8 +60,9 @@ sessions:
     note: pages loaded; answers slowed after a minute   # optional, up to 200 characters, no address
 ```
 
-A file under one of the project's labels (`contributor: project` in `data/vantages.yaml`) has no `asn` and no
-`operator`, and is merged only from the owner's or the project's own pull requests. A file under a label that is not
+A file under a registered label (`data/vantages.yaml`) is accepted only from a pull request by that label's `github`
+account; CI checks it. A file under one of the project's labels (`contributor: project`) also has no `asn` and no
+`operator`. A file under a label that is not
 registered is fine: it stays here as information but never counts towards a release.
 
 A session is a real use of the tunnel at a modest rate, **never a flood**: at most 50 queries a second to one resolver

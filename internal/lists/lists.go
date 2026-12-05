@@ -160,13 +160,33 @@ type Vantage struct {
 	Kind    string `yaml:"kind"`
 	// Contributor is a short handle the owner assigns; "project" for the project's own
 	Contributor string `yaml:"contributor"`
+	// GitHub is the login whose pull requests alone may add or change measurements under this label (nrcheck
+	// authorship); the owner's login for a project vantage point
+	GitHub string `yaml:"github"`
 	// ASN is required for an outside vantage point and refused for a project one: the AS of the project's hosting VPS
 	// would name its hoster and narrow down the server
 	ASN  int    `yaml:"asn,omitempty"`
 	Note string `yaml:"note,omitempty"`
 }
 
-var contributorRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+var (
+	contributorRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+	loginRe       = regexp.MustCompile(`^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$`)
+)
+
+// ParseVantages reads a registry of vantage points (data/vantages.yaml) from its bytes; empty bytes are an empty
+// registry.
+func ParseVantages(b []byte) (map[string]Vantage, error) {
+	out := map[string]Vantage{}
+	if len(bytes.TrimSpace(b)) == 0 {
+		return out, nil
+	}
+	var vs []Vantage
+	if err := decodeBytes(b, &vs); err != nil {
+		return nil, err
+	}
+	return out, errors.Join(checkVantages(vs, out)...)
+}
 
 // Repo is everything the lists hold, read from a checkout's root.
 type Repo struct {
@@ -278,6 +298,10 @@ func decode(path string, v any) error {
 	if err != nil {
 		return err
 	}
+	return decodeBytes(b, v)
+}
+
+func decodeBytes(b []byte, v any) error {
 	dec := yaml.NewDecoder(bytes.NewReader(b))
 	dec.KnownFields(true)
 	if err := dec.Decode(v); err != nil {
@@ -329,6 +353,9 @@ func checkVantages(vs []Vantage, out map[string]Vantage) []error {
 		}
 		if !slices.Contains(record.VantageKinds, p.Kind) {
 			errs = append(errs, fmt.Errorf("%s: kind %q is not one of %v", at, p.Kind, record.VantageKinds))
+		}
+		if !loginRe.MatchString(p.GitHub) {
+			errs = append(errs, fmt.Errorf("%s: github must be a GitHub login", at))
 		}
 		if !contributorRe.MatchString(p.Contributor) {
 			errs = append(errs, fmt.Errorf("%s: contributor must match %s", at, contributorRe))

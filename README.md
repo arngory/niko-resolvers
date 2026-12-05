@@ -206,7 +206,8 @@ Pull requests with servers and with results are welcome: [CONTRIBUTING.md](CONTR
 - results: run `nrcheck check`, read the `.jsonl` and `.md` it wrote, make sure no address of yours is in them, and
   open a pull request with both files.
 
-CI runs `go vet`, `go test`, `nrcheck validate`, `nrcheck build` and gitleaks on every pull request.
+CI runs `go vet`, `go test`, `nrcheck validate`, `nrcheck build`, `nrcheck authorship` and gitleaks on every pull
+request.
 
 ## Licenses
 

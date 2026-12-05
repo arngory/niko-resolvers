@@ -47,12 +47,12 @@ func fixture(t *testing.T, ru string) string {
 	// the owner's registry: alice also runs alice2 in another AS; dave is another person in alice's AS; eve is not
 	// registered
 	write("data/vantages.yaml", `
-- {label: proj-1, country: ru, kind: hosting, contributor: project}
-- {label: alice, country: ru, kind: mobile, contributor: alice, asn: 64501}
-- {label: alice2, country: ru, kind: mobile, contributor: alice, asn: 64599}
-- {label: dave, country: ru, kind: mobile, contributor: dave, asn: 64501}
-- {label: bob, country: ru, kind: wired, contributor: bob, asn: 64502}
-- {label: carol, country: kz, kind: mobile, contributor: carol, asn: 64503}
+- {label: proj-1, country: ru, kind: hosting, contributor: project, github: project-gh}
+- {label: alice, country: ru, kind: mobile, contributor: alice, github: alice-gh, asn: 64501}
+- {label: alice2, country: ru, kind: mobile, contributor: alice, github: alice-gh, asn: 64599}
+- {label: dave, country: ru, kind: mobile, contributor: dave, github: dave-gh, asn: 64501}
+- {label: bob, country: ru, kind: wired, contributor: bob, github: bob-gh, asn: 64502}
+- {label: carol, country: kz, kind: mobile, contributor: carol, github: carol-gh, asn: 64503}
 `)
 	for _, cc := range lists.Countries {
 		if cc != "ru" && cc != "kz" {

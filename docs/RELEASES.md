@@ -344,7 +344,9 @@ one person could send two files claiming two ASes. So a measurement counts only 
 the owner changes**:
 
 - each line is a vantage point: `label`, `country`, `kind`, `contributor` (a short handle the owner assigns, `project`
-  for the project's own) and `asn`, **required for an outside vantage point and refused for a project one**;
+  for the project's own), `github` (the GitHub login whose pull requests alone may submit under this label; the
+  owner's for a project vantage point) and `asn`, **required for an outside vantage point and refused for a project
+  one**;
 - a measurement counts only if its label is in the registry with the same `country` and `kind`, and for an outside
   vantage point the same `asn`. The AS that counts is the registry's, not the file's;
 - the threshold: one project vantage point, or **two registered vantage points with different `contributor` and
@@ -360,10 +362,25 @@ whose AS would name the hoster and narrow down the server, so published data cal
 measurement file under a project label must carry **no `asn` and no `operator`**, and the project's country and
 kind; `nrcheck validate` refuses it otherwise. A release names such a vantage point `{kind, country, project: true}`.
 
-That opens one risk: anyone can put a project label on a file of their own. The defence is review and ownership: **a
-measurement file under a project label is merged only from a pull request by the owner or from the project's own
-branches**, and review checks that. CI cannot tell who ran a measurement. Whether to enforce it with a CODEOWNERS file
-is the owner's decision.
+**Registered labels are public, so a measurement is bound to its submitter's GitHub account.** «Measurement
+authorship», a step of the required check «Go and lists», runs `nrcheck authorship` on every pull request:
+
+- it reads the registry **as the base branch has it** (`git show origin/<base>:data/vantages.yaml`), never the pull
+  request's, and runs the base's `nrcheck` (the pull request's only while the base has no `authorship`), so a pull
+  request can neither register itself nor change the check that judges it;
+- every measurement file the pull request adds, changes or deletes under a registered label must come from that
+  label's `github` login; the pull request's author (`github.event.pull_request.user.login`) is compared without
+  case, passed through the environment and never written into the script;
+- a pull request that changes `data/vantages.yaml` must come from the repository's owner (`owner.login` of the
+  repository in the event, not a name in code);
+- files under unregistered labels are anyone's;
+- on a push to `main` it is skipped.
+
+The binding holds **only while every change reaches `main` through a pull request**, which the `main` ruleset
+requires; a bypass of that ruleset is the owner's, and so is the responsibility for what it lets in. A pull request
+that changes `.github/workflows/` changes its own checks, and is merged by the owner (CONTRIBUTING.md). The check binds
+an account, not a person: whoever holds the owner's token, an agent included, passes as the owner. Whether to add a
+CODEOWNERS file on top is the owner's decision.
 
 The per-network dnsprobe-v1 check in the client remains the second line of defence behind all of this.
 
@@ -475,5 +492,7 @@ Where the design of 2026-12-05 left a point open or met the repository's format:
 - `vantage.project` marks the project's own vantage points, so a client can see why an entry passed §4.2.
 - Measurements from unregistered vantage points (or not matching the registry) are left out of releases entirely,
   not only out of the threshold, so a self-asserted measurement cannot change a client's ranking either.
+- The owner's login for «Measurement authorship» is the repository owner from the event's repository object (the
+  API's own data, delivered with the event), so the job needs no token and no request of its own.
 - A file under a project label with another country or kind is refused, like one with an `asn` or `operator`; a file
   under an outside label that disagrees with the registry is only not counted.
