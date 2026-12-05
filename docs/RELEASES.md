@@ -365,9 +365,11 @@ the owner changes**:
   directory and of any date (`nrcheck authorship`, below): the owner picks a label no file uses yet. Files that the
   registering pull request itself adds under the new label are the owner's, who alone may change the registry.
   `nrcheck validate` also refuses a registry line whose label has files dated before its `since`;
-- **a registered label is never rebound**: a pull request that changes an existing line's `github_id` or `since` is
-  refused, since it would hand the label's history to another account or reach back over files it did not cover. The
-  owner registers a fresh label instead;
+- **a registered entry is immutable**: a pull request that changes any field of an existing line (`contributor`,
+  `asn`, `country`, `kind`, `github`, `github_id`, `since`; the `note` aside) is refused, since a new account or
+  `since` would hand the label's history to someone else and a new `contributor` or `asn` would count its past files
+  again (one person's two labels as "two contributors"). Removing a line is allowed; a fix is a removal and a fresh
+  label;
 - files under labels not in the registry are fine: they validate and stay in `measurements/` as information, but
   never count and never reach a release.
 
@@ -389,7 +391,7 @@ authorship», a step of the required check «Go and lists», runs `nrcheck autho
 - a pull request that changes `data/vantages.yaml` must come from the repository's owner (`owner.id` of the
   repository in the event, not a name or number in code);
 - it compares the pull request's registry (`git show <head>:data/vantages.yaml`) with the base's: a label new in it
-  must have no measurement file in the base's tree, and a label in both must keep its `github_id` and `since`;
+  must have no measurement file in the base's tree, and a label in both must be unchanged;
 - files under unregistered labels are anyone's;
 - on a push to `main` it is skipped.
 

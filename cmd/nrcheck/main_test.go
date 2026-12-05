@@ -193,11 +193,14 @@ func TestRegistration(t *testing.T) {
 	if err := check(fresh, "measurements/kz/2026-12-05-fresh.tunnel.yaml"); err != nil {
 		t.Errorf("a new label with no file in the base (and the owner's first file under it): %v", err)
 	}
-	if err := check(strings.Replace(alice, "github_id: 2001", "github_id: 2002", 1)); err == nil || !strings.Contains(err.Error(), "keeps its github_id") {
-		t.Errorf("rebinding a label's github_id: %v", err)
-	}
-	if err := check(strings.Replace(alice, "since: 2026-12-01", "since: 2026-11-01", 1)); err == nil || !strings.Contains(err.Error(), "keeps its github_id and since") {
-		t.Errorf("moving a label's since: %v", err)
+	for from, to := range map[string]string{
+		"github_id: 2001":     "github_id: 2002",
+		"since: 2026-12-01":   "since: 2026-11-01",
+		"contributor: alice,": "contributor: alice2,",
+	} {
+		if err := check(strings.Replace(alice, from, to, 1)); err == nil || !strings.Contains(err.Error(), "does not change") {
+			t.Errorf("%s to %s: %v", from, to, err)
+		}
 	}
 	if err := check(""); err != nil {
 		t.Errorf("removing a label: %v", err)

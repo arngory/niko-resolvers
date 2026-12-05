@@ -584,18 +584,21 @@ func baseLabels(tree string) (map[string]bool, error) {
 
 // registration: a label the pull request registers is fresh, with no measurement file in the base at all (any
 // country, any date), so that nobody can file under it ahead of its registration and have that count; and a
-// registered label keeps its account and its since, since rebinding it would hand its history to someone else.
+// registered entry never changes but by removal (its note aside): a new account or since would hand its history to
+// someone else, a new contributor or AS would count its past files again (one person's two labels as "two
+// contributors"). A fix is a removal and a fresh label.
 // Files the same pull request adds under a new label are the owner's, who alone may change the registry.
 func registration(base, head map[string]lists.Vantage, baseLabels map[string]bool) error {
 	var errs []error
 	for _, label := range slices.Sorted(maps.Keys(head)) {
 		h := head[label]
 		b, ok := base[label]
+		b.Note, h.Note = "", ""
 		switch {
 		case !ok && baseLabels[label]:
 			errs = append(errs, fmt.Errorf("%s: the label already has measurements in the base: register a fresh label", label))
-		case ok && (b.GitHubID != h.GitHubID || b.Since != h.Since):
-			errs = append(errs, fmt.Errorf("%s: a registered label keeps its github_id and since: register a fresh label", label))
+		case ok && b != h:
+			errs = append(errs, fmt.Errorf("%s: a registered entry does not change: remove it and register a fresh label", label))
 		}
 	}
 	return errors.Join(errs...)
