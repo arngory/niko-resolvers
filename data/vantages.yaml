@@ -4,8 +4,11 @@
 # - label: a measurement's vantage label; a measurement counts only with this country and kind, and an outside one
 #   only with this asn too. Measurements under labels not listed here stay in measurements/ but never count.
 # - contributor: a short handle the owner assigns, "project" for the project's own vantage points.
-# - github: the GitHub login whose pull requests alone may add, change or delete measurements under this label (the
-#   check «Measurement authorship» of checks.yml); the owner's login for a project vantage point.
+# - github_id: the numeric GitHub user id whose pull requests alone may add, change or delete measurements under this
+#   label (the check «Measurement authorship» of checks.yml); the owner's for a project vantage point. An id, not a
+#   login: a login can be renamed and taken by someone else. github, the login, is for people reading this file.
+# - since: the day the owner registers the label, YYYY-MM-DD. Measurements dated before it never count, and a label
+#   that already has such files cannot be registered: pick a label no file uses yet.
 # - asn: required for an outside vantage point; never for a project one (its hoster's AS would narrow down the
 #   server), and a measurement under a project label carries no asn and no operator.
 #
@@ -14,12 +17,16 @@
 #     kind: mobile
 #     contributor: example
 #     github: example-login
+#     github_id: 1234567
+#     since: 2026-12-05
 #     asn: 64500
 #   - label: OWNER-CHOOSES          # a project vantage point: no asn
 #     country: ru
 #     kind: hosting
 #     contributor: project
-#     github: OWNER-LOGIN           # placeholder: the login the owner gives
+#     github: OWNER-LOGIN           # placeholder: the owner fills in both his login
+#     github_id: OWNER-ID           #   and his numeric id
+#     since: YYYY-MM-DD
 #
 # None yet.
 []

@@ -60,8 +60,9 @@ sessions:
     note: pages loaded; answers slowed after a minute   # optional, up to 200 characters, no address
 ```
 
-A file under a registered label (`data/vantages.yaml`) is accepted only from a pull request by that label's `github`
-account; CI checks it. A file under one of the project's labels (`contributor: project`) also has no `asn` and no
+A file under a registered label (`data/vantages.yaml`) is accepted only from a pull request by that label's account
+(`github_id`); CI checks it. Its date and label are its name's: a file that says otherwise inside is refused. A
+measurement dated before its label's `since` does not count. A file under one of the project's labels (`contributor: project`) also has no `asn` and no
 `operator`. A file under a label that is not
 registered is fine: it stays here as information but never counts towards a release.
 

@@ -104,15 +104,16 @@ jobs:
       # who may change what (docs/RELEASES.md «Outside contributions»): a measurement file under a registered label
       # only its registered GitHub account, the registry only the owner. The registry and nrcheck are the base's, not
       # the pull request's (nrcheck the pull request's only while the base has no authorship), so a pull request
-      # cannot register itself or change the check that judges it. The author and owner come from the event, through
-      # the environment. Skipped on a push to main: what reaches main came through a pull request
+      # cannot register itself or change the check that judges it. The author's and owner's numeric ids (not logins,
+      # which can be renamed and taken) come from the event, through the environment. Skipped on a push to main: what
+      # reaches main came through a pull request
       - name: Measurement authorship
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-          OWNER: ${{ github.event.repository.owner.login }}
+          AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+          OWNER_ID: ${{ github.event.repository.owner.id }}
         run: |
           set -o pipefail
           registry="$RUNNER_TEMP/vantages.yaml" base="$RUNNER_TEMP/base" bin="$RUNNER_TEMP/nrcheck-authorship"
@@ -122,7 +123,7 @@ jobs:
           grep -q '"authorship"' "$base/cmd/nrcheck/main.go" 2> /dev/null || src="$PWD"
           (cd "$src" && go build -o "$bin" ./cmd/nrcheck)
           git diff -z --name-only --no-renames "origin/$BASE_REF...$HEAD" |
-            xargs -0 -r "$bin" authorship -base "$registry" -author "$AUTHOR" -owner "$OWNER" --
+            xargs -0 -r "$bin" authorship -base "$registry" -author-id "$AUTHOR_ID" -owner-id "$OWNER_ID" --
       - name: Vet and test
         run: |
           umask 022

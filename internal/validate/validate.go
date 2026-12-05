@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -33,6 +34,8 @@ func Repo(root string) error {
 	if err != nil {
 		return errors.Join(append(errs, err)...)
 	}
+	// the earliest measurement file of each label, for the registry's since
+	earliest := map[string]string{}
 	for _, d := range entries {
 		if !d.IsDir() {
 			if d.Name() != "README.md" {
@@ -47,6 +50,9 @@ func Repo(root string) error {
 		files, _ := os.ReadDir(filepath.Join(mroot, d.Name()))
 		for _, f := range files {
 			path := filepath.Join(mroot, d.Name(), f.Name())
+			if date, label, ok := record.SplitName(f.Name()); ok && (earliest[label] == "" || date < earliest[label]) {
+				earliest[label] = date
+			}
 			switch {
 			case strings.HasSuffix(f.Name(), ".jsonl"):
 				if err := Measurement(repo, d.Name(), path); err != nil {
@@ -63,6 +69,14 @@ func Repo(root string) error {
 			default:
 				errs = append(errs, fmt.Errorf("%s: only <date>-<label>.jsonl, its .md and <date>-<label>%s here", path, record.TunnelSuffix))
 			}
+		}
+	}
+	// a label is registered fresh: one that already has files dated before its registration would make them count
+	// for whoever filed them (docs/RELEASES.md «Outside contributions»)
+	for _, label := range slices.Sorted(maps.Keys(repo.Vantages)) {
+		if d := earliest[label]; d != "" && d < repo.Vantages[label].Since {
+			errs = append(errs, fmt.Errorf("data/vantages.yaml: %s has measurements dated %s, before its since %s: register a fresh label",
+				label, d, repo.Vantages[label].Since))
 		}
 	}
 	return errors.Join(errs...)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/base64"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -120,41 +121,43 @@ func TestOutputExists(t *testing.T) {
 func TestAuthorship(t *testing.T) {
 	reg := filepath.Join(t.TempDir(), "vantages.yaml")
 	os.WriteFile(reg, []byte(`
-- {label: proj-1, country: ru, kind: hosting, contributor: project, github: The-Owner}
-- {label: alice-mts, country: ru, kind: mobile, contributor: alice, github: alice-gh, asn: 64501}
+- {label: proj-1, country: ru, kind: hosting, contributor: project, github: the-owner, github_id: 1000, since: 2026-12-01}
+- {label: alice-mts, country: ru, kind: mobile, contributor: alice, github: alice-gh, github_id: 2001, asn: 64501, since: 2026-12-01}
 `), 0o644)
-	run := func(author string, files ...string) error {
-		args := append([]string{"-base", reg, "-author", author, "-owner", "the-owner", "--"}, files...)
+	run := func(author int64, files ...string) error {
+		args := append([]string{"-base", reg, "-author-id", fmt.Sprint(author), "-owner-id", "1000", "--"}, files...)
 		return cmdAuthorship(args, io.Discard)
 	}
 	for _, tc := range []struct {
-		name, author string
-		files        []string
-		ok           bool
+		name   string
+		author int64
+		files  []string
+		ok     bool
 	}{
-		{"wrong author, registered label", "mallory", []string{"measurements/ru/2026-12-05-alice-mts.tunnel.yaml"}, false},
-		{"wrong author, a run's summary", "mallory", []string{"measurements/ru/2026-12-05-alice-mts.md"}, false},
-		{"wrong author, project label", "alice-gh", []string{"measurements/ru/2026-12-05-proj-1.jsonl"}, false},
-		{"right author", "alice-gh", []string{"measurements/ru/2026-12-05-alice-mts.jsonl", "measurements/ru/2026-12-05-alice-mts.md"}, true},
-		{"right author, other case", "ALICE-GH", []string{"measurements/ru/2026-12-05-alice-mts.tunnel.yaml"}, true},
-		{"the owner, project label", "the-owner", []string{"measurements/kz/2026-12-05-proj-1.tunnel.yaml"}, true},
-		{"unregistered label, anyone", "mallory", []string{"measurements/ru/2026-12-05-eve.tunnel.yaml", "countries/ru/resolvers.yaml"}, true},
-		{"registry by a non-owner", "alice-gh", []string{"data/vantages.yaml"}, false},
-		{"registry by the owner", "The-Owner", []string{"data/vantages.yaml"}, true},
-		{"a path written otherwise", "mallory", []string{"./measurements/ru/../ru/2026-12-05-alice-mts.jsonl"}, false},
+		{"wrong author, registered label", 666, []string{"measurements/ru/2026-12-05-alice-mts.tunnel.yaml"}, false},
+		{"wrong author, a run's summary", 666, []string{"measurements/ru/2026-12-05-alice-mts.md"}, false},
+		{"wrong author, project label", 2001, []string{"measurements/ru/2026-12-05-proj-1.jsonl"}, false},
+		// whoever took the login alice-gh after a rename has another id
+		{"the login's new holder", 2002, []string{"measurements/ru/2026-12-05-alice-mts.jsonl"}, false},
+		{"right author", 2001, []string{"measurements/ru/2026-12-05-alice-mts.jsonl", "measurements/ru/2026-12-05-alice-mts.md"}, true},
+		{"the owner, project label", 1000, []string{"measurements/kz/2026-12-05-proj-1.tunnel.yaml"}, true},
+		{"unregistered label, anyone", 666, []string{"measurements/ru/2026-12-05-eve.tunnel.yaml", "countries/ru/resolvers.yaml"}, true},
+		{"registry by a non-owner", 2001, []string{"data/vantages.yaml"}, false},
+		{"registry by the owner", 1000, []string{"data/vantages.yaml"}, true},
+		{"a path written otherwise", 666, []string{"./measurements/ru/../ru/2026-12-05-alice-mts.jsonl"}, false},
 	} {
 		if err := run(tc.author, tc.files...); (err == nil) != tc.ok {
 			t.Errorf("%s: %v", tc.name, err)
 		}
 	}
 	// a file named like a flag after -- is a file, not a flag
-	if err := run("mallory", "-author=alice-gh", "measurements/ru/2026-12-05-alice-mts.jsonl"); err == nil {
+	if err := run(666, "-author-id=2001", "measurements/ru/2026-12-05-alice-mts.jsonl"); err == nil {
 		t.Error("a file named like a flag changed the author")
 	}
 	// an empty base registry: nothing is registered
 	empty := filepath.Join(t.TempDir(), "empty.yaml")
 	os.WriteFile(empty, nil, 0o644)
-	if err := cmdAuthorship([]string{"-base", empty, "-author", "x", "-owner", "y", "--", "measurements/ru/2026-12-05-alice-mts.jsonl"}, io.Discard); err != nil {
+	if err := cmdAuthorship([]string{"-base", empty, "-author-id", "5", "-owner-id", "6", "--", "measurements/ru/2026-12-05-alice-mts.jsonl"}, io.Discard); err != nil {
 		t.Errorf("empty registry: %v", err)
 	}
 }

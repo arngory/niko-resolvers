@@ -160,13 +160,18 @@ type Vantage struct {
 	Kind    string `yaml:"kind"`
 	// Contributor is a short handle the owner assigns; "project" for the project's own
 	Contributor string `yaml:"contributor"`
-	// GitHub is the login whose pull requests alone may add or change measurements under this label (nrcheck
-	// authorship); the owner's login for a project vantage point
-	GitHub string `yaml:"github"`
+	// GitHubID is the numeric GitHub user id whose pull requests alone may add, change or delete measurements under
+	// this label (nrcheck authorship); the owner's for a project vantage point. An id, not a login: a login can be
+	// renamed and then taken by someone else. GitHub, the login, is for people reading the file only
+	GitHubID int64  `yaml:"github_id"`
+	GitHub   string `yaml:"github"`
 	// ASN is required for an outside vantage point and refused for a project one: the AS of the project's hosting VPS
 	// would name its hoster and narrow down the server
-	ASN  int    `yaml:"asn,omitempty"`
-	Note string `yaml:"note,omitempty"`
+	ASN int `yaml:"asn,omitempty"`
+	// Since is the day the owner registered the label, YYYY-MM-DD: measurements dated before it never count, so files
+	// filed early under a label someone hoped to be given stay without weight
+	Since string `yaml:"since"`
+	Note  string `yaml:"note,omitempty"`
 }
 
 var (
@@ -354,8 +359,14 @@ func checkVantages(vs []Vantage, out map[string]Vantage) []error {
 		if !slices.Contains(record.VantageKinds, p.Kind) {
 			errs = append(errs, fmt.Errorf("%s: kind %q is not one of %v", at, p.Kind, record.VantageKinds))
 		}
+		if err := checkDate(p.Since); err != nil {
+			errs = append(errs, fmt.Errorf("%s: since: %v", at, err))
+		}
 		if !loginRe.MatchString(p.GitHub) {
 			errs = append(errs, fmt.Errorf("%s: github must be a GitHub login", at))
+		}
+		if p.GitHubID <= 0 {
+			errs = append(errs, fmt.Errorf("%s: github_id must be the account's numeric id", at))
 		}
 		if !contributorRe.MatchString(p.Contributor) {
 			errs = append(errs, fmt.Errorf("%s: contributor must match %s", at, contributorRe))

@@ -123,18 +123,19 @@ type File struct {
 	Size   int    `json:"size"`
 }
 
-// Build validates the checkout at root as nrcheck validate does and returns resolvers.json.
-func Build(root string) ([]byte, error) {
+// Build validates the checkout at root as nrcheck validate does and returns resolvers.json, and warnings: the
+// measurement files it did not count although they were read.
+func Build(root string) ([]byte, []string, error) {
 	if err := validate.Repo(root); err != nil {
-		return nil, fmt.Errorf("the checkout does not validate: %w", err)
+		return nil, nil, fmt.Errorf("the checkout does not validate: %w", err)
 	}
 	repo, err := lists.Load(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	meas, err := measurements(repo, root)
+	meas, warns, err := measurements(repo, root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	d := Data{Also: map[string][]string{}, Resolvers: []Entry{}, V: 1}
 	in := map[string]bool{}
@@ -149,7 +150,7 @@ func Build(root string) ([]byte, error) {
 			}
 			eps, err := Endpoints(r)
 			if err != nil {
-				return nil, fmt.Errorf("%s/%s: %w", list, r.ID, err)
+				return nil, nil, fmt.Errorf("%s/%s: %w", list, r.ID, err)
 			}
 			asn := slices.Sorted(slices.Values(r.ASN))
 			if asn == nil {
@@ -177,12 +178,12 @@ func Build(root string) ([]byte, error) {
 	}
 	b, err := canonical(d)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(b) > MaxData {
-		return nil, fmt.Errorf("%s is %d bytes, over the %d a reader takes", DataName, len(b), MaxData)
+		return nil, nil, fmt.Errorf("%s is %d bytes, over the %d a reader takes", DataName, len(b), MaxData)
 	}
-	return b, nil
+	return b, warns, nil
 }
 
 // MakeManifest returns manifest.json for a release of data.
@@ -210,23 +211,23 @@ func MakeManifest(data []byte, epoch, version, built int64) ([]byte, error) {
 	return b, nil
 }
 
-// Write builds both files into dir.
-func Write(root, dir string, epoch, version, built int64) error {
-	data, err := Build(root)
+// Write builds both files into dir, and returns Build's warnings.
+func Write(root, dir string, epoch, version, built int64) ([]string, error) {
+	data, warns, err := Build(root)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	man, err := MakeManifest(data, epoch, version, built)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
+		return nil, err
 	}
 	if err := os.WriteFile(filepath.Join(dir, DataName), data, 0o644); err != nil {
-		return err
+		return nil, err
 	}
-	return os.WriteFile(filepath.Join(dir, ManifestName), man, 0o644)
+	return warns, os.WriteFile(filepath.Join(dir, ManifestName), man, 0o644)
 }
 
 // Endpoints turns an entry's endpoints into a release's: one per transport and port (udp, tcp), per host and port
@@ -318,13 +319,16 @@ func Endpoints(r lists.Resolver) ([]Endpoint, error) {
 }
 
 // measurements reads every run and tunnel file under measurements/ into per-vantage summaries, by <list>/<id>.
-// Drafts and explicit addresses are left out.
-func measurements(repo *lists.Repo, root string) (map[string][]Measurement, error) {
+// Drafts and explicit addresses are left out. A file's date and label are its name's and its country its
+// directory's, as CI's authorship check reads them; a file that says otherwise inside is not counted, with a warning
+// (nrcheck validate refuses it, so this holds even where validation was skipped).
+func measurements(repo *lists.Repo, root string) (map[string][]Measurement, []string, error) {
 	out := map[string][]Measurement{}
+	var warns []string
 	mroot := filepath.Join(root, "measurements")
 	dirs, err := os.ReadDir(mroot)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, d := range dirs {
 		if !d.IsDir() {
@@ -332,7 +336,7 @@ func measurements(repo *lists.Repo, root string) (map[string][]Measurement, erro
 		}
 		files, err := os.ReadDir(filepath.Join(mroot, d.Name()))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		// a run and a tunnel file of one date and label are one vantage on one day
 		stems := map[string]bool{}
@@ -344,42 +348,61 @@ func measurements(repo *lists.Repo, root string) (map[string][]Measurement, erro
 				stems[s] = true
 			}
 		}
+		cc := d.Name()
 		for _, stem := range slices.Sorted(maps.Keys(stems)) {
-			base := filepath.Join(mroot, d.Name(), stem)
+			base := filepath.Join(mroot, cc, stem)
+			date, label, ok := record.SplitName(stem + ".jsonl")
+			if !ok {
+				warns = append(warns, fmt.Sprintf("%s: not <date>-<label>: not counted", base))
+				continue
+			}
 			var run *record.Run
 			var tun *record.Tunnel
 			if b, err := os.ReadFile(base + ".jsonl"); err == nil {
 				if run, err = record.Parse(bytes.NewReader(b)); err != nil {
-					return nil, fmt.Errorf("%s.jsonl: %w", base, err)
+					return nil, nil, fmt.Errorf("%s.jsonl: %w", base, err)
+				}
+				if h := run.Header; h.Date != date || h.Vantage.Label != label || h.Vantage.Country != cc {
+					warns = append(warns, fmt.Sprintf("%s.jsonl: its date, label or country is not its name's: not counted", base))
+					run = nil
 				}
 			}
 			if b, err := os.ReadFile(base + record.TunnelSuffix); err == nil {
 				if tun, err = record.ParseTunnel(b); err != nil {
-					return nil, fmt.Errorf("%s%s: %w", base, record.TunnelSuffix, err)
+					return nil, nil, fmt.Errorf("%s%s: %w", base, record.TunnelSuffix, err)
+				}
+				if tun.Date != date || tun.Vantage.Label != label || tun.Vantage.Country != cc {
+					warns = append(warns, fmt.Sprintf("%s%s: its date, label or country is not its name's: not counted", base, record.TunnelSuffix))
+					tun = nil
 				}
 			}
-			for ref, m := range summarize(repo, run, tun) {
+			for ref, m := range summarize(repo, date, label, cc, run, tun) {
 				out[ref] = append(out[ref], m)
 			}
 		}
 	}
-	return out, nil
+	return out, warns, nil
 }
 
-// summarize turns one vantage's run and tunnel file of one day (either may be nil) into a summary per entry. Only a
-// registered vantage point counts (data/vantages.yaml): its label in the registry, with the registry's country and
-// kind, and for an outside one the registry's AS. Any other gives nothing: its files stay in the repository as
-// information, out of releases.
-func summarize(repo *lists.Repo, run *record.Run, tun *record.Tunnel) map[string]Measurement {
-	var v record.Vantage
-	var date string
-	if run != nil {
-		v, date = run.Header.Vantage, run.Header.Date
-	} else {
-		v, date = tun.Vantage, tun.Date
+// summarize turns one vantage's run and tunnel file of one day (either may be nil), of the date, label and country
+// their names give, into a summary per entry. Only a registered vantage point counts (data/vantages.yaml): its label
+// in the registry since no later than the date, with the registry's country and kind, and for an outside one the
+// registry's AS. Any other gives nothing: its files stay in the repository as information, out of releases.
+func summarize(repo *lists.Repo, date, label, cc string, run *record.Run, tun *record.Tunnel) map[string]Measurement {
+	reg, ok := repo.Vantages[label]
+	if !ok || reg.Country != cc || date < reg.Since {
+		return nil
 	}
-	reg, ok := repo.Vantages[v.Label]
-	if !ok || reg.Country != v.Country || reg.Kind != v.Kind || reg.Contributor != lists.Project && reg.ASN != v.ASN {
+	matches := func(v record.Vantage) bool {
+		return v.Kind == reg.Kind && (reg.Contributor == lists.Project || v.ASN == reg.ASN)
+	}
+	if run != nil && !matches(run.Header.Vantage) {
+		run = nil
+	}
+	if tun != nil && !matches(tun.Vantage) {
+		tun = nil
+	}
+	if run == nil && tun == nil {
 		return nil
 	}
 	// a project vantage point is named only as {kind, country, project}; an outside one with the registry's AS
@@ -389,7 +412,7 @@ func summarize(repo *lists.Repo, run *record.Run, tun *record.Tunnel) map[string
 		if m, ok := out[ref]; ok {
 			return m
 		}
-		return Measurement{Date: date, Vantage: vant, label: v.Label, contributor: reg.Contributor}
+		return Measurement{Date: date, Vantage: vant, label: label, contributor: reg.Contributor}
 	}
 	if run != nil {
 		var intercepted *bool

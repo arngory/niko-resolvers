@@ -279,7 +279,7 @@ but give no summary:
 | `probe_small`, `probe_large` | boolean | the run's `probe-small`, `probe-large` results: `true` if one came back `ok` (the node's MAC'd answer, of the size asked), `false` if they were sent and none did |
 | `max_answer` | number | the most TXT bytes (the record's strings joined) in an `ok` probe answer: the largest answer the resolver passed intact |
 | `udp`, `tcp` | boolean | whether any query of the run over that transport got an answer (`status: ok`); `false` if tried and none did |
-| `edns` | number | the smallest EDNS size the node saw from the resolver, in `ok` or `small` probes |
+| `edns` | number | the smallest EDNS size the node saw from the resolver, in `ok` or `small` probes; present whenever a probe saw one. slipstream relies on it (§6) |
 | `case0x20` | boolean | whether the node saw 0x20 (mixed case) in a probe |
 | `intercepted` | boolean | the run's port-53 controls: `true` if one saw interception. It describes the vantage's network, not the entry |
 | `dnstt`, `masterdns`, `slipstream` | boolean | the tunnel file: `true` if a session of that engine through the entry worked end to end, `false` if all failed |
@@ -344,16 +344,24 @@ one person could send two files claiming two ASes. So a measurement counts only 
 the owner changes**:
 
 - each line is a vantage point: `label`, `country`, `kind`, `contributor` (a short handle the owner assigns, `project`
-  for the project's own), `github` (the GitHub login whose pull requests alone may submit under this label; the
-  owner's for a project vantage point) and `asn`, **required for an outside vantage point and refused for a project
-  one**;
-- a measurement counts only if its label is in the registry with the same `country` and `kind`, and for an outside
-  vantage point the same `asn`. The AS that counts is the registry's, not the file's;
+  for the project's own), `github_id` (the numeric GitHub user id whose pull requests alone may submit under this
+  label; the owner's for a project vantage point), `github` (that account's login, for people reading the file
+  only), `since` (the day the owner registered it, `YYYY-MM-DD`) and `asn`, **required for an outside vantage point
+  and refused for a project one**;
+- a measurement counts only if its label is in the registry with the same `country` and `kind`, for an outside
+  vantage point the same `asn`, and its date is **not before the label's `since`**. The AS that counts is the
+  registry's, not the file's;
+- **a file's date and label are its name's, and its country its directory's**, the same that the authorship check
+  below judges. A file that says otherwise inside is refused by `nrcheck validate`, and the build, should validation
+  be skipped, does not count it and warns;
 - the threshold: one project vantage point, or **two registered vantage points with different `contributor` and
   different `asn`**. One person with two networks does not reach it, nor two people in one network;
 - **registering a vantage point is a pull request of its own, by the owner**, after the owner has some reason to
   believe the contributor is distinct from those already registered. That is the owner's judgement; CI cannot check
   it;
+- **a registered label is a fresh one.** Anyone may file measurements under an unregistered label, so someone could
+  file them early under a label they hope a real contributor will be given. `nrcheck validate` refuses a registry line
+  whose label already has measurement files dated before its `since`: the owner picks a label no file uses yet;
 - files under labels not in the registry are fine: they validate and stay in `measurements/` as information, but
   never count and never reach a release.
 
@@ -368,11 +376,12 @@ authorship», a step of the required check «Go and lists», runs `nrcheck autho
 - it reads the registry **as the base branch has it** (`git show origin/<base>:data/vantages.yaml`), never the pull
   request's, and runs the base's `nrcheck` (the pull request's only while the base has no `authorship`), so a pull
   request can neither register itself nor change the check that judges it;
-- every measurement file the pull request adds, changes or deletes under a registered label must come from that
-  label's `github` login; the pull request's author (`github.event.pull_request.user.login`) is compared without
-  case, passed through the environment and never written into the script;
-- a pull request that changes `data/vantages.yaml` must come from the repository's owner (`owner.login` of the
-  repository in the event, not a name in code);
+- every measurement file the pull request adds, changes or deletes under a registered label (by its name) must come
+  from that label's `github_id`; the pull request's author (`github.event.pull_request.user.id`) is passed through
+  the environment, never written into the script. Accounts compare by **numeric id, never by login**: a login can be
+  renamed and then taken by someone else;
+- a pull request that changes `data/vantages.yaml` must come from the repository's owner (`owner.id` of the
+  repository in the event, not a name or number in code);
 - files under unregistered labels are anyone's;
 - on a push to `main` it is skipped.
 
@@ -382,6 +391,12 @@ that changes `.github/workflows/` changes its own checks, and is merged by the o
 an account, not a person: whoever holds the owner's token, an agent included, passes as the owner. Whether to add a
 CODEOWNERS file on top is the owner's decision.
 
+**A stale check.** The check judges a pull request against the registry of the base as it was when the check ran. If
+the owner changes the registry afterwards (registers a label the pull request writes under), a green check is stale.
+The ruleset option **"Require branches to be up to date before merging"** on the required checks closes that: a
+pull request behind `main` must be updated, and is checked again, before it merges. It is the owner's setting to
+apply; this document recommends it and changes nothing.
+
 The per-network dnsprobe-v1 check in the client remains the second line of defence behind all of this.
 
 ## 6. What the engines take
@@ -390,18 +405,25 @@ Niko's three engines take resolvers differently (checked in Niko's code, 2026-12
 
 | Engine | Takes | From a release |
 |---|---|---|
-| dnstt | **one** resolver: `https://…` (DoH), `tls://host` (DoT), `tcp://IP` or `udp://IP` | a `doh` endpoint's `url`; a `dot` endpoint's `host` and `port` (or an address of it); an address and `port` of a `tcp` or `udp` endpoint. With bootstrap addresses the client connects there and keeps `host` as the SNI |
-| MasterDnsVPN | a **pool** of IP literals: IPv4, or IPv6 bare (no brackets), optional `:port` | the `v4` and `v6` addresses of `udp` endpoints, across entries; an IPv6 address only with port 53, since bare IPv6 cannot carry a port |
-| slipstream | IP literals only, **at most 4**, each a multipath path | up to 4 addresses of `udp` endpoints, across entries |
+| dnstt | **one** resolver: `https://…` (DoH), `tls://host` (DoT), `tcp://IP` or `udp://IP` | a `doh` endpoint's `url`; a `dot` endpoint's `host` and `port`, or a bootstrap address of it; an address and `port` of a `tcp` or `udp` endpoint |
+| MasterDnsVPN | a **pool** of IP literals: `IPv4[:port]`, `[v6]:port` or bare v6 | the `v4` and `v6` addresses and `port` of `udp` endpoints, across entries |
+| slipstream | IP literals only, **at most 4**, each a multipath path: `IPv4[:port]`, `[v6][:port]` or bare v6 | up to 4 addresses of `udp` endpoints, across entries, **leaving out entries whose measured `edns` is below 1206** |
 
-`dot` and `doh` endpoints serve dnstt only.
+- `dot` and `doh` endpoints serve dnstt only.
+- **slipstream needs EDNS ≥ 1206.** The server's QUIC packets, about 900 bytes, come back whole only through a
+  resolver that passes an EDNS size of 1206 or more, and slipstream has no TCP to fall back to. So `edns` (§4.1) is a
+  field the client relies on: the build keeps it in every summary whose probes saw it.
+- **dnstt with bootstrap addresses** (informative): DoT by bootstrap address works today, as `tls://<IP>` with the
+  server name set to `host`. DoH with bootstrap needs client work, since dnstt's DoH dial resolves the URL's host
+  itself; the format already carries the URL, the host and the addresses.
 
 ## 7. Client side (informative)
 
 - The network's own resolvers (DHCP or PCO, and Android's Private DNS) are tried first. A release replaces only Niko's
   hardcoded per-country map, behind them.
-- The country is the network's (MCC of the serving network), then the SIM's, falling back to `global`. Entries of
-  that country come first, then its `also`, then `global`.
+- The country is, in this order, Android's `networkCountryIso`, then `simCountryIso`, then the device locale's
+  country, then `global`. Entries of that country come first, then its `also`, then `global`.
+- The client keeps its hardcoded map for a country until a release has entries for that country.
 - Ranking uses the measurements' vantage `kind` (a `mobile` summary from the same country weighs most for a mobile
   network) and the rate (a higher throttling point, or "not reached" at a higher rate, ranks higher). Entries of
   `family` and `rewrites` are excluded (§2.5).
@@ -417,6 +439,8 @@ Niko's three engines take resolvers differently (checked in Niko's code, 2026-12
 - Updates are checked **at most once a day**, lazily, only when a list is needed, and **only through a running
   connection** (any profile), never from the device's own address: the lookup itself would show a censor that the
   device looks for tunnel resolvers. With no connection, the embedded snapshot (or the held release) is the answer.
+- An update through a DNS tunnel is a background fetch with a time bound; it never blocks Connect.
+- The pin in arngory/niko first moves when a release is not empty: an empty release would change nothing.
 - Mirroring through the node may come later; not now.
 - **Privacy:** the client never reports which resolver it chose beyond the existing kind-only summary. Measurements by
   users are opt-in; how they are submitted is a later question.
@@ -492,7 +516,7 @@ Where the design of 2026-12-05 left a point open or met the repository's format:
 - `vantage.project` marks the project's own vantage points, so a client can see why an entry passed §4.2.
 - Measurements from unregistered vantage points (or not matching the registry) are left out of releases entirely,
   not only out of the threshold, so a self-asserted measurement cannot change a client's ranking either.
-- The owner's login for «Measurement authorship» is the repository owner from the event's repository object (the
+- The owner's id for «Measurement authorship» is the repository owner's from the event's repository object (the
   API's own data, delivered with the event), so the job needs no token and no request of its own.
 - A file under a project label with another country or kind is refused, like one with an `asn` or `operator`; a file
   under an outside label that disagrees with the registry is only not counted.

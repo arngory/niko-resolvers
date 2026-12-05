@@ -9,7 +9,7 @@
 //	nrcheck summarize [-o file.md] run.jsonl
 //	nrcheck validate
 //	nrcheck build -o DIR -epoch E -version N -built UNIX
-//	nrcheck authorship -base VANTAGES.yaml -author LOGIN -owner LOGIN -- CHANGED-FILE...
+//	nrcheck authorship -base VANTAGES.yaml -author-id ID -owner-id ID -- CHANGED-FILE...
 package main
 
 import (
@@ -85,7 +85,7 @@ func usage(w io.Writer) {
   nrcheck summarize [-o FILE.md] RUN.jsonl
   nrcheck validate
   nrcheck build -o DIR -epoch E -version N -built UNIX
-  nrcheck authorship -base VANTAGES.yaml -author LOGIN -owner LOGIN -- CHANGED-FILE...
+  nrcheck authorship -base VANTAGES.yaml -author-id ID -owner-id ID -- CHANGED-FILE...
   nrcheck version
 Run "nrcheck check -h" for the options of check. README.md has the rest.
 `)
@@ -501,8 +501,12 @@ func cmdBuild(args []string, w io.Writer) error {
 	if fs.NArg() > 0 || *out == "" || *epoch < 0 || *ver == 0 || *built == 0 {
 		return errors.New("build takes -o, -epoch, -version and -built, and no other arguments")
 	}
-	if err := release.Write(*root, *out, *epoch, *ver, *built); err != nil {
+	warns, err := release.Write(*root, *out, *epoch, *ver, *built)
+	if err != nil {
 		return err
+	}
+	for _, s := range warns {
+		fmt.Fprintln(os.Stderr, "nrcheck build: warning:", s)
 	}
 	fmt.Fprintf(w, "wrote %s and %s (unsigned) to %s\n", release.DataName, release.ManifestName, *out)
 	return nil
@@ -515,18 +519,18 @@ const registryPath = "data/vantages.yaml"
 var measurementRe = regexp.MustCompile(`^measurements/[a-z]{2}/(\d{4}-\d{2}-\d{2})-([a-z0-9][a-z0-9-]{0,39})(\.jsonl|\.md|\.tunnel\.yaml)$`)
 
 // cmdAuthorship binds measurements to their registered submitters (docs/RELEASES.md «Outside contributions»): CI
-// runs it on a pull request with the registry as the base branch has it, the pull request's author and the
-// repository's owner, and the files the pull request adds, changes or deletes.
+// runs it on a pull request with the registry as the base branch has it, the numeric GitHub ids of the pull
+// request's author and of the repository's owner, and the files the pull request adds, changes or deletes.
 func cmdAuthorship(args []string, w io.Writer) error {
 	fs := flag.NewFlagSet("authorship", flag.ContinueOnError)
 	base := fs.String("base", "", "the registry of vantage points as the base branch has it (an empty file: none)")
-	author := fs.String("author", "", "the pull request's author (GitHub login)")
-	owner := fs.String("owner", "", "the repository owner's GitHub login")
+	author := fs.Int64("author-id", 0, "the pull request author's numeric GitHub id")
+	owner := fs.Int64("owner-id", 0, "the repository owner's numeric GitHub id")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *base == "" || *author == "" || *owner == "" {
-		return errors.New("authorship takes -base, -author and -owner, then the changed files")
+	if *base == "" || *author <= 0 || *owner <= 0 {
+		return errors.New("authorship takes -base, -author-id and -owner-id, then the changed files")
 	}
 	b, err := os.ReadFile(*base)
 	if err != nil {
@@ -544,13 +548,14 @@ func cmdAuthorship(args []string, w io.Writer) error {
 }
 
 // authorship: a change of the registry is the owner's; a measurement file under a registered label is its
-// registered login's. Logins compare as GitHub compares them, without case. Other files are anyone's.
-func authorship(reg map[string]lists.Vantage, author, owner string, files []string) error {
+// registered account's. Accounts compare by numeric id, never by login, which can be renamed and taken by someone
+// else. Other files are anyone's.
+func authorship(reg map[string]lists.Vantage, author, owner int64, files []string) error {
 	var errs []error
 	for _, f := range files {
 		f = path.Clean(filepath.ToSlash(f))
 		if f == registryPath {
-			if !strings.EqualFold(author, owner) {
+			if author != owner {
 				errs = append(errs, fmt.Errorf("%s: only the owner changes the registry of vantage points", f))
 			}
 			continue
@@ -559,7 +564,7 @@ func authorship(reg map[string]lists.Vantage, author, owner string, files []stri
 		if m == nil {
 			continue
 		}
-		if v, ok := reg[m[2]]; ok && !strings.EqualFold(author, v.GitHub) {
+		if v, ok := reg[m[2]]; ok && author != v.GitHubID {
 			errs = append(errs, fmt.Errorf("%s: the label %s is registered to another GitHub account than this pull request's author", f, m[2]))
 		}
 	}

@@ -47,12 +47,12 @@ func fixture(t *testing.T, ru string) string {
 	// the owner's registry: alice also runs alice2 in another AS; dave is another person in alice's AS; eve is not
 	// registered
 	write("data/vantages.yaml", `
-- {label: proj-1, country: ru, kind: hosting, contributor: project, github: project-gh}
-- {label: alice, country: ru, kind: mobile, contributor: alice, github: alice-gh, asn: 64501}
-- {label: alice2, country: ru, kind: mobile, contributor: alice, github: alice-gh, asn: 64599}
-- {label: dave, country: ru, kind: mobile, contributor: dave, github: dave-gh, asn: 64501}
-- {label: bob, country: ru, kind: wired, contributor: bob, github: bob-gh, asn: 64502}
-- {label: carol, country: kz, kind: mobile, contributor: carol, github: carol-gh, asn: 64503}
+- {label: proj-1, country: ru, kind: hosting, contributor: project, github: project-gh, github_id: 3001, since: 2026-12-01}
+- {label: alice, country: ru, kind: mobile, contributor: alice, github: alice-gh, github_id: 3002, since: 2026-12-01, asn: 64501}
+- {label: alice2, country: ru, kind: mobile, contributor: alice, github: alice-gh, github_id: 3002, since: 2026-12-01, asn: 64599}
+- {label: dave, country: ru, kind: mobile, contributor: dave, github: dave-gh, github_id: 3004, since: 2026-12-01, asn: 64501}
+- {label: bob, country: ru, kind: wired, contributor: bob, github: bob-gh, github_id: 3005, since: 2026-12-01, asn: 64502}
+- {label: carol, country: kz, kind: mobile, contributor: carol, github: carol-gh, github_id: 3006, since: 2026-12-01, asn: 64503}
 `)
 	for _, cc := range lists.Countries {
 		if cc != "ru" && cc != "kz" {
@@ -195,7 +195,7 @@ var allEntries = entry("pub", "public", "1") + entry("cust", "customers", "2") +
 	entry("same-as", "public", "10") + entry("unregistered", "public", "11") + entry("bad-as", "public", "12")
 
 func TestBuildTakesAndLeaves(t *testing.T) {
-	b, err := Build(fixture(t, allEntries))
+	b, _, err := Build(fixture(t, allEntries))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,10 +258,10 @@ func TestBuildTakesAndLeaves(t *testing.T) {
 func TestBuildIsDeterministic(t *testing.T) {
 	root := fixture(t, allEntries)
 	a, b := t.TempDir(), t.TempDir()
-	if err := Write(root, a, 1, 7, 1764892800); err != nil {
+	if _, err := Write(root, a, 1, 7, 1764892800); err != nil {
 		t.Fatal(err)
 	}
-	if err := Write(root, b, 1, 7, 1764892800); err != nil {
+	if _, err := Write(root, b, 1, 7, 1764892800); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{DataName, ManifestName} {
@@ -339,7 +339,7 @@ func TestEmptyWithoutMeasurements(t *testing.T) {
 	root := fixture(t, allEntries)
 	os.RemoveAll(filepath.Join(root, "measurements"))
 	os.MkdirAll(filepath.Join(root, "measurements"), 0o755)
-	b, err := Build(root)
+	b, _, err := Build(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +350,7 @@ func TestEmptyWithoutMeasurements(t *testing.T) {
 
 func TestBuildRefusesNameForUDP(t *testing.T) {
 	ru := strings.Replace(allEntries, "udp: 192.0.2.1\n", "udp: dns.example.test\n", 1)
-	if _, err := Build(fixture(t, ru)); err == nil || !strings.Contains(err.Error(), "not an IP address") {
+	if _, _, err := Build(fixture(t, ru)); err == nil || !strings.Contains(err.Error(), "not an IP address") {
 		t.Errorf("a udp endpoint by name: %v", err)
 	}
 	// and the conversion itself, whatever the lists let through
@@ -363,7 +363,7 @@ func TestBuildRefusesNameForUDP(t *testing.T) {
 }
 
 func TestEndpoints(t *testing.T) {
-	b, err := Build(fixture(t, allEntries))
+	b, _, err := Build(fixture(t, allEntries))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -404,7 +404,7 @@ func TestCanonicalRefuses(t *testing.T) {
 
 // The repository as it is builds.
 func TestRepository(t *testing.T) {
-	if _, err := Build("../.."); err != nil {
+	if _, _, err := Build("../.."); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -426,8 +426,78 @@ sessions:
     ok: true
     minutes: 3
 `), 0o644)
-		if _, err := Build(root); err == nil || !strings.Contains(err.Error(), "project vantage point's label") {
+		if _, _, err := Build(root); err == nil || !strings.Contains(err.Error(), "project vantage point's label") {
 			t.Errorf("%s: %v", vantage, err)
 		}
+	}
+}
+
+// A measurement dated before its label's registration does not count, and the registry may not take a label that
+// already has such files: someone could file them early, hoping the label would be given to a real contributor.
+func TestSince(t *testing.T) {
+	root := fixture(t, allEntries)
+	// validation skipped: alice registered only after her file of 2026-12-02
+	repo, err := lists.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := repo.Vantages["alice"]
+	a.Since = "2026-12-03"
+	repo.Vantages["alice"] = a
+	meas, _, err := measurements(repo, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ms := meas["ru/outside-one"]; len(ms) != 0 {
+		t.Errorf("a measurement before its label's since counted: %+v", ms)
+	}
+	// and nrcheck validate refuses such a registry
+	reg, _ := os.ReadFile(filepath.Join(root, "data", "vantages.yaml"))
+	late := strings.Replace(string(reg), "label: alice, country: ru, kind: mobile, contributor: alice, github: alice-gh, github_id: 3002, since: 2026-12-01",
+		"label: alice, country: ru, kind: mobile, contributor: alice, github: alice-gh, github_id: 3002, since: 2026-12-03", 1)
+	if late == string(reg) {
+		t.Fatal("the fixture's alice line changed")
+	}
+	os.WriteFile(filepath.Join(root, "data", "vantages.yaml"), []byte(late), 0o644)
+	if _, _, err := Build(root); err == nil || !strings.Contains(err.Error(), "register a fresh label") {
+		t.Errorf("a registry entry over an existing label: %v", err)
+	}
+}
+
+// The build takes a file's date and label from its name and its country from its directory, as the authorship check
+// does. A file that says otherwise inside is refused by validate, and not counted where validation was skipped.
+func TestNameNotContent(t *testing.T) {
+	for name, file := range map[string]string{
+		// named for an unregistered label, claiming alice inside
+		"label": "measurements/ru/2026-12-03-eve.tunnel.yaml|{country: ru, kind: mobile, label: alice, asn: 64501}|2026-12-03",
+		// alice's name, another date inside
+		"date": "measurements/ru/2026-12-03-alice.tunnel.yaml|{country: ru, kind: mobile, label: alice, asn: 64501}|2026-12-04",
+		// alice's name, in kz's directory, ru inside
+		"country": "measurements/kz/2026-12-03-alice.tunnel.yaml|{country: ru, kind: mobile, label: alice, asn: 64501}|2026-12-03",
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := fixture(t, allEntries)
+			parts := strings.Split(file, "|")
+			os.WriteFile(filepath.Join(root, parts[0]), []byte("schema: 1\ndate: "+parts[2]+"\nvantage: "+parts[1]+
+				"\nsessions:\n  - {entry: ru/unregistered, engine: dnstt, ok: true, minutes: 3}\n"), 0o644)
+			if _, _, err := Build(root); err == nil {
+				t.Error("validate took a file whose name and content differ")
+			}
+			repo, err := lists.Load(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			meas, warns, err := measurements(repo, root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// ru/unregistered has alice's OK session of 2026-12-02 only
+			if ms := meas["ru/unregistered"]; len(ms) != 1 || ms[0].Date != "2026-12-02" {
+				t.Errorf("the mismatched file counted: %+v", ms)
+			}
+			if len(warns) != 1 || !strings.Contains(warns[0], "not its name's") {
+				t.Errorf("warnings %q", warns)
+			}
+		})
 	}
 }

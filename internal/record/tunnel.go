@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -125,4 +126,19 @@ func (v Vantage) check() []error {
 		errs = append(errs, errors.New("vantage operator or ASN"))
 	}
 	return errs
+}
+
+var nameRe = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})-(.+?)(\.jsonl|\.md|\.tunnel\.yaml)$`)
+
+// SplitName reads a measurement file's name, <date>-<label> and .jsonl, .md or .tunnel.yaml, into its date and
+// label. The name, not what the file says inside, is what counts: CI judges authorship by the name.
+func SplitName(name string) (date, label string, ok bool) {
+	m := nameRe.FindStringSubmatch(name)
+	if m == nil || !LabelRe.MatchString(m[2]) {
+		return "", "", false
+	}
+	if _, err := time.Parse(time.DateOnly, m[1]); err != nil {
+		return "", "", false
+	}
+	return m[1], m[2], true
 }
