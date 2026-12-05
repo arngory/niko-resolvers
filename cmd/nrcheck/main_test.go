@@ -1,0 +1,117 @@
+package main
+
+import (
+	"encoding/base64"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// planOf runs check's flags and plan, with no network, over the repository's lists.
+func planOf(t *testing.T, extra ...string) (int, error) {
+	t.Helper()
+	args := append([]string{"-root", "../..", "-country", "ru", "-vantage-kind", "mobile", "-vantage-label", "test",
+		"-o", filepath.Join(t.TempDir(), "run.jsonl")}, extra...)
+	o, err := checkFlags(args)
+	if err != nil {
+		return 0, err
+	}
+	cfg, _, err := plan(o, time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC))
+	return len(cfg.Targets), err
+}
+
+func TestPlanRefuses(t *testing.T) {
+	key := filepath.Join(t.TempDir(), "key")
+	os.WriteFile(key, []byte(base64.RawURLEncoding.EncodeToString(make([]byte, 32))), 0o600)
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"-addr", "192.0.2.0/24"}, "no subnet"},
+		{[]string{"-addr", "192.0.2.1-192.0.2.9"}, "no subnet, range"},
+		{[]string{"-addr", "dns.example.test"}, "not an IP address"},
+		{[]string{"-addr", "127.0.0.1"}, "not a resolver's address"},
+		{[]string{"-addr", "192.0.2.1", "-addr", "192.0.2.2", "-addr", "192.0.2.3", "-addr", "192.0.2.4", "-addr", "192.0.2.5"}, "not a scanner"},
+		{[]string{"-gap", "500ms"}, "at least 1s"},
+		{[]string{"-per-endpoint", "20"}, "1 to 12"},
+		{[]string{"-interval", "5s"}, "at least 30s"},
+		{[]string{"-include-draft"}, "only the drafts named by -id"},
+		{[]string{"-id", "d-91-240-86-14"}, "need -include-draft"},
+		{[]string{"-id", "nope"}, "no such entry"},
+		{[]string{"-probe-key-file", key}, "needs -zone"},
+		{[]string{"-transport", "doq"}, "not one of"},
+		{[]string{"-vantage-operator", "my box 203.0.113.9"}, "no address"},
+		{[]string{"-exit", "full"}, "ip, asn or none"},
+		{[]string{"192.0.2.1"}, "unexpected arguments"},
+	} {
+		if _, err := planOf(t, tc.args...); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%v: err %v, want %q", tc.args, err, tc.want)
+		}
+	}
+	bad := []string{"-root", "../..", "-country", "ru", "-vantage-kind", "mobile", "-vantage-label", "Not A Label"}
+	if o, err := checkFlags(bad); err == nil {
+		if _, _, err := plan(o, time.Now()); err == nil {
+			t.Error("a bad label passed")
+		}
+	}
+}
+
+func TestPlanTakes(t *testing.T) {
+	key := filepath.Join(t.TempDir(), "key")
+	os.WriteFile(key, []byte(base64.RawURLEncoding.EncodeToString(make([]byte, 32))+"\n"), 0o600)
+	for _, tc := range []struct {
+		args []string
+		want int
+	}{
+		{[]string{"-addr", "192.0.2.1"}, 1},                      // -addr alone: that address only
+		{[]string{"-addr", "10.0.0.1:5353", "-id", "nsdi"}, 2},   // a private address is taken, with an entry
+		{[]string{"-id", "nsdi,google"}, 2},                      // across the country's list and global
+		{[]string{"-include-draft", "-id", "d-91-240-86-14"}, 1}, // a draft by its id
+		{[]string{"-no-global", "-transport", "doh", "-id", "yandex-basic"}, 1},
+		{[]string{"-zone", "t.example.test", "-probe-key-file", key, "-id", "nsdi"}, 1},
+		{[]string{"-gap", "2s", "-per-endpoint", "5", "-interval", "1m", "-id", "nsdi"}, 1}, // slower is fine
+	} {
+		n, err := planOf(t, tc.args...)
+		if err != nil || n != tc.want {
+			t.Errorf("%v: %d targets, %v; want %d", tc.args, n, err, tc.want)
+		}
+	}
+	// no -id: the country's list and global, never the drafts
+	n, err := planOf(t)
+	if err != nil || n < 10 {
+		t.Errorf("the whole list: %d targets, %v", n, err)
+	}
+}
+
+func TestPlanKeepsKeyAndZoneOutOfHeader(t *testing.T) {
+	key := filepath.Join(t.TempDir(), "key")
+	raw := make([]byte, 32)
+	raw[5] = 9
+	enc := base64.RawURLEncoding.EncodeToString(raw)
+	os.WriteFile(key, []byte(enc), 0o600)
+	o, _ := checkFlags([]string{"-root", "../..", "-country", "ru", "-vantage-kind", "wired", "-vantage-label", "x",
+		"-zone", "t.secret.test", "-probe-key-file", key, "-id", "nsdi", "-o", filepath.Join(t.TempDir(), "r.jsonl")})
+	cfg, _, err := plan(o, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := cfg.Header
+	if !h.Options.Zone || !h.Options.Probe {
+		t.Error("the header does not say a zone and a probe were used")
+	}
+	s := strings.Join([]string{h.Vantage.Operator, h.Vantage.Label, h.Options.Liveness}, " ")
+	if strings.Contains(s, "secret") || strings.Contains(s, enc) {
+		t.Error("the zone or the key is in the header")
+	}
+}
+
+func TestOutputExists(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "run.jsonl")
+	os.WriteFile(out, nil, 0o644)
+	o, _ := checkFlags([]string{"-root", "../..", "-country", "ru", "-vantage-kind", "wired", "-vantage-label", "x", "-o", out})
+	if _, _, err := plan(o, time.Now()); err == nil || !strings.Contains(err.Error(), "exists") {
+		t.Errorf("an existing file is not kept: %v", err)
+	}
+}

@@ -1,0 +1,24 @@
+# Kazakhstan. README.md describes the fields. No resolver of a Kazakh operator has a documented source yet, so the
+# list has none: check your network's own resolver with -addr, and the entries named under "also".
+country: kz
+updated: 2026-12-05
+notes: |
+  - The one field report: during the shutdown of 2022-01-09 DNS on UDP/53 was not blocked, and dnstt worked over
+    UDP/53 through an ISP's resolver or Google (github.com/net4people/bbs/issues/102).
+  - OONI 2024 (ooni.org/post/2024-kazakhstan-report): blocking is mostly TLS interference; a MITM certificate on 19
+    networks; 73 circumvention sites blocked. Cloudflare's DoH was blocked by SNI in 2022.
+  - Interception of UDP/53 in Kazakhstan is not described anywhere found.
+  - Kazakhtelecom's (AS9198) main upstreams are Russian (Kvant-Telecom, Rostelecom, TTK, MegaFon, VimpelCom):
+    whether Russia's DPI touches that transit is not known.
+  - The research's order of candidates: the ISP's resolver, a foreign one over UDP, Yandex, NSDI. Weak evidence.
+also:
+  - ru/yandex-basic
+  - ru/nsdi
+resolvers: []
+excluded:
+  - name: Kazakhtelecom resolvers from a 2013-2020 blog
+    reason: no link to cite and the role is not confirmed
+  - name: open resolvers on wirewiki's Kazakhstan page, Gcore's Almaty node among them
+    reason: found by a scanner, and wirewiki's terms forbid scraping its pages; most are in access networks
+  - name: resolvers of AO "State Technical Service" (AS207966)
+    reason: run by a state body; left out even of the drafts

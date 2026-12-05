@@ -1,0 +1,265 @@
+# Russia: resolvers with a documented source. README.md describes the fields. Addresses found by scanners are not
+# here: some are in draft-scanned.yaml, apart and never checked by default.
+country: ru
+updated: 2026-12-05
+notes: |
+  What is known of DNS for tunnels in Russia (sources in the entries and below):
+  - In every recent first-hand report the tunnel goes through the mobile operator's own resolver (handed out by
+    DHCP or PCO); on whitelists it is often the only one that answers. Its rate limit sets the speed (T2 up to
+    about 11 Mbit/s, Beeline about 2, MTS 0.1-0.2, MegaFon the worst). Those addresses vary by region and are not
+    published, so nrcheck takes them with -addr.
+  - Since 2026-08-26 queries over UDP/53 to Google and Cloudflare are redirected to NSDI or MSK-IX on part of the
+    networks; TCP/53 reaches the real resolver (habr.com/ru/articles/1075272, wiki.zapret.moe).
+  - Since 2026-08-21 DoH and DoT are blocked by SNI (dns.google, cloudflare-dns.com, dns.quad9.net,
+    dns.alidns.com, wikimedia-dns.org and others); by address they still worked then (habr.com/ru/articles/1077682).
+  - "Through one resolver it works poorly, through 8 noticeably better": a pool beats any single resolver
+    (ntc.party, topic 23730).
+resolvers:
+  - id: nsdi
+    operator: NSDI, the national domain name system (operated by MSK-IX)
+    asn: [41740]
+    country: ru
+    endpoints:
+      - udp: 195.208.4.1
+      - tcp: 195.208.4.1
+      - udp: 195.208.5.1
+      - tcp: 195.208.5.1
+      - udp: 2a0c:a9c7:8::1
+      - udp: 2a0c:a9c7:9::1
+    access: public
+    filtering: blocklist-state
+    sources:
+      - url: https://meduza.io/cards/my-uzhe-rasskazyvali-o-nekotoryh-metodah-obhoda-belyh-spiskov-vot-esche-odin-ot-roskomnadzora-chto
+        kind: secondhand
+        date: 2026-05-14
+        checked: 2026-12-05
+        note: a tunnel through NSDI works under the whitelists, up to 2-3 Mbit/s; NSDI blocks domains by list
+      - url: https://github.com/net4people/bbs/issues/650
+        kind: first-hand
+        date: 2026-10-08
+        checked: 2026-12-05
+        note: 195.208.4.1 answered under restrictions on the two operators checked
+      - url: https://github.com/net4people/bbs/issues/580
+        kind: first-hand
+        date: 2026-02
+        checked: 2026-12-05
+        note: NXDOMAIN for 13 of 50 names checked
+    notes: >-
+      a.res-nsdi.ru and b.res-nsdi.ru. TCP is filtered the same as UDP. No DoT or DoH found. The state sees the
+      queries and can block a tunnel's domain. Since 2026-08 one Dom.ru subscriber saw even NSDI redirected.
+
+  - id: nsdi-operators
+    operator: NSDI addresses for operators (from a leaked letter)
+    asn: [41740]
+    country: ru
+    endpoints:
+      - udp: 195.208.6.1
+      - udp: 195.208.7.1
+    access: unknown
+    filtering: blocklist-state
+    sources:
+      - url: https://github.com/net4people/bbs/issues/580
+        kind: secondhand
+        date: 2021-09
+        checked: 2026-12-05
+        note: a leaked 2021 letter moving operators to these addresses; its authenticity is not confirmed
+    notes: Both addresses are in AS41740 with the public NSDI ones. Whether they answer outsiders is not known.
+
+  - id: msk-ix
+    operator: MSK-IX public DNS
+    asn: [43832]
+    country: ru
+    endpoints:
+      - udp: 62.76.76.62
+      - tcp: 62.76.76.62
+      - udp: 62.76.62.76
+      - tcp: 62.76.62.76
+      - udp: 2001:6d0:6d0::2001
+      - udp: 2001:6d0:d6::2001
+    access: public
+    filtering: blocklist-state
+    sources:
+      - url: https://kb.msk-ix.ru/public/dns-server/
+        kind: operator-doc
+        checked: 2026-12-05
+        note: filters by Federal Law 139-FZ
+      - url: https://ntc.party/t/актуальность-slipstreamdnstt-для-обхода-бс/23730
+        kind: first-hand
+        date: 2026-04-03
+        checked: 2026-12-05
+        note: unreachable on T2 in St Petersburg (post 3)
+
+  - id: yandex-basic
+    operator: Yandex DNS, Basic mode
+    asn: [13238]
+    country: ru
+    endpoints:
+      - udp: 77.88.8.8
+      - tcp: 77.88.8.8
+      - udp: 77.88.8.1
+      - tcp: 77.88.8.1
+      - udp: 2a02:6b8::feed:0ff
+      - udp: 2a02:6b8:0:1::feed:0ff
+      - tls: common.dot.dns.yandex.net
+        ip: 77.88.8.8
+        note: open on MegaFon under the whitelists (2026-08, Friskes)
+      - https: https://common.dot.dns.yandex.net/dns-query
+        ip: 77.88.8.8
+        note: answers over HTTP/2 only (raycontrol measurement 2026-12-05, not published)
+    access: public
+    filtering: none
+    sources:
+      - url: https://dns.yandex.ru/
+        kind: operator-doc
+        checked: 2026-12-05
+        note: Basic mode addresses and common.dot.dns.yandex.net; the Safe and Family modes filter, Basic does not say so
+      - url: https://ntc.party/t/актуальность-slipstreamdnstt-для-обхода-бс/23730
+        kind: first-hand
+        date: 2026-04-03
+        checked: 2026-12-05
+        note: worked on T2 St Petersburg (post 3); later posts report it unreachable on Rostelecom mobile under whitelists (posts 37-39, 2026-10-21)
+      - url: https://ntc.party/t/кто-то-использовал-masterdnsvpn/24640
+        kind: first-hand
+        date: 2026-06-09
+        checked: 2026-12-05
+        note: MasterDnsVPN through it on Beeline and T2 (post 8, 2026-05-12); "hard rate limits" (post 14)
+      - url: https://github.com/Friskes/vpn-infra/blob/main/OPERATORS.md
+        kind: first-hand
+        date: 2026-08
+        checked: 2026-12-05
+        note: works on MTS in the south; DoT 77.88.8.8:853 open on MegaFon under restrictions
+    notes: >-
+      Reports disagree: it works on T2, Beeline and MTS in some regions, not on MegaFon or Rostelecom mobile under
+      the whitelists. A raycontrol measurement of 2026-12-05 from a hosting network got NOERROR with an empty TXT
+      for a tunnel's names. Port 1253 (77.88.8.88:1253) appears only in a Keenetic example, is not documented and is
+      left out.
+
+  - id: mts-business-msk
+    operator: MTS, fixed business internet (Moscow, North-West, Nizhny Novgorod, Samara, Penza, Kazan, Bryansk)
+    asn: [13174]
+    country: ru
+    endpoints:
+      - udp: 213.87.2.88
+      - tcp: 213.87.2.88
+      - udp: 213.87.2.89
+      - tcp: 213.87.2.89
+    access: customers
+    filtering: unknown
+    sources: &mts-doc
+      - url: https://support.mts.ru/mts_fiksirovannaya_svyaz/nastroika-i-diagnostika-provodnogo-interneta-ili-telefonii-dlya-biznesa/adres-dns-dlya-nastroiki-provodnogo-biznes-interneta
+        kind: operator-doc
+        date: 2025-07-11
+        checked: 2026-12-05
+        note: the table of business DNS addresses by region; it came out without markup, so the regions need checking again
+    notes: &mts-notes For MTS's business customers; whether it answers others is not said. No tunnel reports.
+
+  - id: mts-business-ural
+    operator: MTS, fixed business internet (Ufa, Ulyanovsk, Izhevsk, Sverdlovsk region)
+    asn: [35473]
+    country: ru
+    endpoints:
+      - udp: 213.87.74.21
+      - tcp: 213.87.74.21
+      - udp: 213.87.74.5
+      - tcp: 213.87.74.5
+    access: customers
+    filtering: unknown
+    sources: *mts-doc
+    notes: *mts-notes
+
+  - id: mts-business-mo
+    operator: MTS, fixed business internet (Moscow region, Belgorod, Saratov, Kirov, part of the Central district)
+    asn: [8359]
+    country: ru
+    endpoints:
+      - udp: 212.188.4.10
+      - tcp: 212.188.4.10
+      - udp: 195.34.32.116
+      - tcp: 195.34.32.116
+    access: customers
+    filtering: unknown
+    sources: *mts-doc
+    notes: *mts-notes
+
+  - id: mts-business-fe
+    operator: MTS, fixed business internet (Far East)
+    asn: [8359]
+    country: ru
+    endpoints:
+      - udp: 213.87.99.120
+      - tcp: 213.87.99.120
+      - udp: 213.87.99.100
+      - tcp: 213.87.99.100
+    access: customers
+    filtering: unknown
+    sources: *mts-doc
+    notes: *mts-notes
+
+  - id: mts-business-novokuznetsk
+    operator: MTS, fixed business internet (Novokuznetsk)
+    asn: [8359]
+    country: ru
+    endpoints:
+      - udp: 213.87.210.20
+      - tcp: 213.87.210.20
+      - udp: 213.87.211.20
+      - tcp: 213.87.211.20
+    access: customers
+    filtering: unknown
+    sources: *mts-doc
+    notes: *mts-notes
+
+  - id: mts-business-astrakhan
+    operator: MTS, fixed business internet (Astrakhan)
+    asn: [8359]
+    country: ru
+    endpoints:
+      - udp: 178.155.7.18
+      - tcp: 178.155.7.18
+      - udp: 178.155.7.17
+      - tcp: 178.155.7.17
+    access: customers
+    filtering: unknown
+    sources: *mts-doc
+    notes: *mts-notes
+
+  - id: megafon-mobile
+    operator: MegaFon, mobile (addresses seen by subscribers)
+    country: ru
+    endpoints:
+      - udp: 10.233.58.133
+      - udp: 10.93.233.228
+      - tcp: 10.93.233.228
+        note: TCP 53 open under restrictions (Friskes)
+    access: customers
+    filtering: unknown
+    sources:
+      - url: https://habr.com/ru/articles/1027276/
+        kind: first-hand
+        date: 2026-04-25
+        checked: 2026-12-05
+        note: under the whitelists UDP/53 to any outside resolver is closed; 10.233.58.133 works, 8.8.8.8, 1.1.1.1 and 77.88.8.8 time out
+      - url: https://github.com/Friskes/vpn-infra/blob/main/TUNNEL.md
+        kind: first-hand
+        date: 2026-08
+        checked: 2026-12-05
+        note: 10.93.233.228 with TCP 53 open; the answer stream is cut harder the longer it runs, 0% to 58% loss in half an hour
+    notes: >-
+      Private addresses, reachable only inside MegaFon's mobile network; the network hands out its own by PCO and it
+      may differ by region. MegaFon is AS31133 (bgp.he.net); a private address has no AS in the databases.
+
+excluded:
+  - name: SkyDNS
+    reason: filters by category, with a mode for "unknown sites"
+  - name: SafeDNS
+    reason: a filtering service
+  - name: Comss.one DNS
+    reason: cuts ads and rewrites names (securitylab.ru, 2026-05-01)
+  - name: XboxDNS
+    reason: rewrites names and did not work at the time of the research
+  - name: Beeline and Rostelecom addresses from blogs and third-party lists
+    reason: no source to cite; two of the "Beeline" ones are MTS's (AS8359)
+  - name: resolvers in VK Cloud found with Censys, ranges from ntc.party posts, public-dns.info and wirewiki lists
+    reason: found by scanners; wirewiki's terms forbid scraping its pages, public-dns.info did not answer, the VK Cloud addresses were not published; one hosting resolver from a list under MIT is in draft-scanned.yaml
+  - name: Yandex on port 1253
+    reason: only in a Keenetic example, not documented

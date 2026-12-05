@@ -1,0 +1,17 @@
+# Kyrgyzstan. README.md describes the fields. No resolver of a Kyrgyz operator has a documented source yet: check
+# your network's own resolver with -addr, and the entries named under "also".
+country: kg
+updated: 2026-12-05
+notes: |
+  - ElCat (AS8449) is the only operator of international traffic: a pilot from 2025-08-15, made permanent by
+    resolution 765 of 2026-11-19 (in force 2026-11-27 or 28); Aknet passes to ElCat (24.kg, economist.kg). One exit
+    allows a central DPI; no data on one.
+  - Blocking by list (adult sites), the blocking procedure approved 2026-03-09; VPNs are not banned (secondhand).
+  - No OONI data for 2025-2026 and no tunnel reports were found.
+  - The research's order of candidates: the ISP's resolver, Yandex, a foreign one over UDP. No evidence.
+also:
+  - ru/yandex-basic
+resolvers: []
+excluded:
+  - name: open resolvers on wirewiki's Kyrgyzstan page (ElCat, Kyrgyztelecom, AKNET and others)
+    reason: found by a scanner, nearly all in access networks; wirewiki's terms forbid scraping its pages

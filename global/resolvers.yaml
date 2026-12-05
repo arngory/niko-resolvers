@@ -1,0 +1,266 @@
+# International public resolvers, checked from every country. README.md describes the fields.
+country: global
+updated: 2026-12-05
+notes: |
+  Public resolvers run for anyone. How each fares from a given country is in the country's notes and in
+  measurements/; the sources here say what the operator offers and what first-hand reports saw.
+resolvers:
+  - id: google
+    operator: Google Public DNS
+    asn: [15169]
+    country: us
+    endpoints:
+      - udp: 8.8.8.8
+      - tcp: 8.8.8.8
+        note: in Russia TCP/53 reached the real resolver while UDP was redirected (2026-08)
+      - udp: 8.8.4.4
+      - tcp: 8.8.4.4
+      - udp: 2001:4860:4860::8888
+      - udp: 2001:4860:4860::8844
+      - tls: dns.google
+        note: the SNI dns.google is blocked in Russia since 2026-08-21
+      - https: https://dns.google/dns-query
+        note: blocked in Russia by SNI and in China (2026)
+    access: public
+    filtering: none
+    sources:
+      - url: https://developers.google.com/speed/public-dns/docs/using
+        kind: operator-doc
+        checked: 2026-12-05
+        note: the addresses, and dns.google for private DNS
+      - url: https://github.com/net4people/bbs/issues/516
+        kind: first-hand
+        date: 2025-09-07
+        checked: 2026-12-05
+        note: on Beeline under the whitelists UDP to 8.8.8.8 works and is not hijacked
+      - url: https://habr.com/ru/articles/1075272/
+        kind: first-hand
+        date: 2026-08-26
+        checked: 2026-12-05
+        note: in Russia UDP/53 to 8.8.8.8 and 8.8.4.4 is redirected to NSDI or MSK-IX; TCP goes through to the real resolver
+      - url: https://github.com/net4people/bbs/issues/102
+        kind: first-hand
+        date: 2022-01-09
+        checked: 2026-12-05
+        note: Kazakhstan's shutdown, dnstt over UDP/53 through an ISP resolver or 8.8.8.8
+      - url: https://ntc.party/t/google-dns-isnt-responding-to-domain-after-using-dnstt/20104
+        kind: first-hand
+        date: 2025-10-07
+        checked: 2026-12-05
+        note: dnstt stops working through it after about ten minutes of use (country not said)
+    notes: o-o.myaddr.l.google.com is Google's own name; nrcheck asks it to see a resolver's exit and ECS.
+
+  - id: cloudflare
+    operator: Cloudflare 1.1.1.1
+    asn: [13335]
+    country: us
+    endpoints:
+      - udp: 1.1.1.1
+      - tcp: 1.1.1.1
+      - udp: 1.0.0.1
+      - tcp: 1.0.0.1
+      - udp: 2606:4700:4700::1111
+      - udp: 2606:4700:4700::1001
+      - tls: 1.1.1.1
+        note: by address, no SNI; worked from Russia on 2026-08-21
+      - https: https://cloudflare-dns.com/dns-query
+        note: blocked by SNI in Russia (2026-08) and in China
+    access: public
+    filtering: none
+    sources:
+      - url: https://developers.cloudflare.com/1.1.1.1/ip-addresses/
+        kind: operator-doc
+        checked: 2026-12-05
+      - url: https://wiki.zapret.moe/DPI/tspu-dns-nsdi-dnat-august-2026
+        kind: first-hand
+        date: 2026-08-28
+        checked: 2026-12-05
+        note: SNI block of DoH and DoT in Russia; DoT, DoQ and DoH by address still worked
+      - url: https://habr.com/ru/articles/1077682/
+        kind: first-hand
+        date: 2026-08-21
+        checked: 2026-12-05
+      - url: https://github.com/net4people/bbs/issues/581
+        kind: first-hand
+        checked: 2026-12-05
+        note: FOCI 2026, 1.1.1.1 blocked by address from China
+    notes: In Russia UDP/53 to 1.1.1.1 and 1.0.0.1 is redirected on part of the networks since 2026-08-26.
+
+  - id: quad9
+    operator: Quad9 (recommended service)
+    asn: [19281]
+    country: ch
+    endpoints:
+      - udp: 9.9.9.9
+      - tcp: 9.9.9.9
+      - udp: 149.112.112.112
+      - tcp: 149.112.112.112
+      - udp: 2620:fe::fe
+      - udp: 2620:fe::9
+      - tls: dns.quad9.net
+        note: blocked by SNI in Russia since 2026-08-21
+      - https: https://dns.quad9.net/dns-query
+        note: blocked by SNI in Russia since 2026-08-21
+    access: public
+    filtering: malware
+    sources:
+      - url: https://quad9.net/service/service-addresses-and-features/
+        kind: operator-doc
+        checked: 2026-12-05
+        note: malware blocking with DNSSEC validation
+      - url: https://wiki.zapret.moe/DPI/tspu-dns-nsdi-dnat-august-2026
+        kind: first-hand
+        date: 2026-08-28
+        checked: 2026-12-05
+        note: UDP to 9.9.9.9 not intercepted in Russia
+    notes: >-
+      Alternative ports (9953 for UDP and TCP, 8853 for DoT) are mentioned in the research but not on the page
+      above; check them with -addr 9.9.9.9:9953 until a source is found.
+
+  - id: gcore
+    operator: Gcore Public DNS
+    asn: [199524]
+    country: lu
+    endpoints:
+      - udp: 95.85.95.85
+      - tcp: 95.85.95.85
+      - udp: 2.56.220.2
+      - tcp: 2.56.220.2
+      - udp: 2a03:90c0:999d::1
+      - udp: 2a03:90c0:9992::1
+    access: public
+    filtering: none
+    sources:
+      - url: https://gcore.com/public-dns
+        kind: operator-doc
+        checked: 2026-12-05
+        note: the addresses; no logs; no rate limit given
+    notes: The company has Russian roots and points of presence in Almaty and Europe. A limit of 100 queries a second per address is reported secondhand. No tunnel reports.
+
+  - id: uncensoreddns-anycast
+    operator: UncensoredDNS (anycast)
+    asn: [198794]
+    country: dk
+    endpoints:
+      - udp: 91.239.100.100
+      - tcp: 91.239.100.100
+      - udp: "2001:67c:28a4::"
+      - tls: anycast.uncensoreddns.org
+      - https: https://anycast.uncensoreddns.org/dns-query
+    access: public
+    filtering: none
+    sources: &uncensored
+      - url: https://blog.uncensoreddns.org/
+        kind: operator-doc
+        checked: 2026-12-05
+        note: two uncensored servers, anycast and unicast
+    notes: Its DoH worked from Russia on 2026-08-24 (research report; the source is not linked).
+
+  - id: uncensoreddns-unicast
+    operator: UncensoredDNS (unicast)
+    asn: [3308]
+    country: dk
+    endpoints:
+      - udp: 89.233.43.71
+      - tcp: 89.233.43.71
+      - udp: "2a01:3a0:53:53::"
+      - tls: unicast.uncensoreddns.org
+      - https: https://unicast.uncensoreddns.org/dns-query
+    access: public
+    filtering: none
+    sources: *uncensored
+
+  - id: cznic-odvr
+    operator: CZ.NIC ODVR
+    asn: [20701]
+    country: cz
+    endpoints:
+      - udp: 193.17.47.1
+      - tcp: 193.17.47.1
+      - udp: 185.43.135.1
+      - tcp: 185.43.135.1
+      - udp: 2001:148f:ffff::1
+      - udp: 2001:148f:fffe::1
+      - tls: odvr.nic.cz
+      - https: https://odvr.nic.cz/dns-query
+    access: public
+    filtering: none
+    sources:
+      - url: https://www.nic.cz/odvr/
+        kind: operator-doc
+        checked: 2026-12-05
+        note: validates DNSSEC; the page says nothing of blocking
+
+  - id: dnswatch
+    operator: DNS.WATCH
+    asn: [44066]
+    country: de
+    endpoints:
+      - udp: 84.200.69.80
+      - tcp: 84.200.69.80
+      - udp: 84.200.70.40
+      - tcp: 84.200.70.40
+      - udp: 2001:1608:10:25::1c04:b12f
+      - udp: 2001:1608:10:25::9249:d69b
+    access: public
+    filtering: none
+    sources:
+      - url: https://dns.watch/
+        kind: operator-doc
+        checked: 2026-12-05
+        note: no logging, uncensored; the page's statistics are marked out of date
+      - url: https://enterno.io/articles/public-dns-from-moscow-858-measurements
+        kind: first-hand
+        checked: 2026-12-05
+        note: from Selectel Moscow, 84.200.69.80 answered 25 of 33 and 84.200.70.40 33 of 33
+    notes: Hosted at firstcolo (AS44066).
+
+  - id: digitale-gesellschaft
+    operator: Digitale Gesellschaft
+    asn: [57118]
+    country: ch
+    endpoints:
+      - udp: 185.95.218.42
+      - tcp: 185.95.218.42
+      - udp: 185.95.218.43
+      - tcp: 185.95.218.43
+      - udp: 2a05:fc84::42
+      - udp: 2a05:fc84::43
+      - tls: dns.digitale-gesellschaft.ch
+      - https: https://dns.digitale-gesellschaft.ch/dns-query
+    access: public
+    filtering: none
+    sources:
+      - url: https://www.digitale-gesellschaft.ch/dns/
+        kind: operator-doc
+        checked: 2026-12-05
+        note: no block lists, no filtering, no logs
+    notes: Its DoH worked from Russia on 2026-08-24 (research report; the source is not linked).
+
+  - id: wikimedia
+    operator: Wikimedia DNS
+    asn: [14907]
+    country: us
+    endpoints:
+      - tls: wikimedia-dns.org
+      - https: https://wikimedia-dns.org/dns-query
+      - https: https://wikimedia-dns.org/dns-query
+        ip: 185.71.138.138
+        note: by address, for where the name is blocked
+    access: public
+    filtering: unknown
+    sources:
+      - url: https://meta.wikimedia.org/wiki/Wikimedia_DNS
+        kind: operator-doc
+        checked: 2026-12-05
+        note: DoT and DoH only, no plain DNS over UDP or TCP; no logs
+      - url: https://wiki.zapret.moe/DPI/tspu-dns-nsdi-dnat-august-2026
+        kind: first-hand
+        date: 2026-08-28
+        checked: 2026-12-05
+        note: wikimedia-dns.org among the names blocked by SNI in Russia
+excluded:
+  - name: Hurricane Electric open resolver
+    reason: no operator page or first-hand report found to cite; add it with one
+  - name: OpenDNS, AdGuard, CleanBrowsing, Control D, NextDNS
+    reason: filtering or account-based services; OpenDNS stays as the port-53 interception control

@@ -1,0 +1,190 @@
+// Package validate checks a checkout: the lists against their schema, and every run under measurements/ against the
+// results' format, the lists, its file name and its summary, and for addresses where none belongs. No network.
+package validate
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/arngory/niko-resolvers/internal/check"
+	"github.com/arngory/niko-resolvers/internal/lists"
+	"github.com/arngory/niko-resolvers/internal/record"
+)
+
+// Repo validates everything under root.
+func Repo(root string) error {
+	var errs []error
+	repo, err := lists.Load(root)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	if repo == nil {
+		return errors.Join(errs...)
+	}
+	mroot := filepath.Join(root, "measurements")
+	entries, err := os.ReadDir(mroot)
+	if err != nil {
+		return errors.Join(append(errs, err)...)
+	}
+	for _, d := range entries {
+		if !d.IsDir() {
+			if d.Name() != "README.md" {
+				errs = append(errs, fmt.Errorf("measurements/%s: only README.md and country directories here", d.Name()))
+			}
+			continue
+		}
+		if !slices.Contains(lists.Countries, d.Name()) {
+			errs = append(errs, fmt.Errorf("measurements/%s: not a country of the lists", d.Name()))
+			continue
+		}
+		files, _ := os.ReadDir(filepath.Join(mroot, d.Name()))
+		for _, f := range files {
+			path := filepath.Join(mroot, d.Name(), f.Name())
+			switch {
+			case strings.HasSuffix(f.Name(), ".jsonl"):
+				if err := Measurement(repo, d.Name(), path); err != nil {
+					errs = append(errs, fmt.Errorf("%s: %w", path, err))
+				}
+			case strings.HasSuffix(f.Name(), ".md"):
+				if _, err := os.Stat(strings.TrimSuffix(path, ".md") + ".jsonl"); err != nil {
+					errs = append(errs, fmt.Errorf("%s: a summary with no .jsonl", path))
+				}
+			default:
+				errs = append(errs, fmt.Errorf("%s: only <date>-<label>.jsonl and its .md here", path))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// Measurement checks one run file of country cc.
+func Measurement(repo *lists.Repo, cc, path string) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	if err := Private(b); err != nil {
+		errs = append(errs, err)
+	}
+	run, err := record.Parse(bytes.NewReader(b))
+	if err != nil {
+		return errors.Join(append(errs, err)...)
+	}
+	errs = append(errs, run.Check()...)
+	h := run.Header
+	if h.Vantage.Country != cc {
+		errs = append(errs, fmt.Errorf("vantage country %q in measurements/%s", h.Vantage.Country, cc))
+	}
+	if want := h.Date + "-" + h.Vantage.Label + ".jsonl"; filepath.Base(path) != want {
+		errs = append(errs, fmt.Errorf("the file's name must be %s (the header's date and label)", want))
+	}
+	for i, r := range run.Results {
+		if err := known(repo, r.List, r.ID, r.Endpoint); err != nil {
+			errs = append(errs, fmt.Errorf("result %d: %w", i+1, err))
+		}
+	}
+	for i, e := range run.Endpoints {
+		if err := known(repo, e.List, e.ID, e.Endpoint); err != nil {
+			errs = append(errs, fmt.Errorf("endpoint %d: %w", i+1, err))
+		}
+	}
+	md, err := os.ReadFile(strings.TrimSuffix(path, ".jsonl") + ".md")
+	if err != nil {
+		errs = append(errs, errors.New("no summary: run nrcheck summarize on it"))
+	} else if string(md) != record.Summary(run) {
+		errs = append(errs, errors.New("the summary differs from what nrcheck summarize writes for it"))
+	}
+	return errors.Join(errs...)
+}
+
+// known checks that a result names an entry of the lists, or an explicit address.
+func known(repo *lists.Repo, list, id, endpoint string) error {
+	all := map[string]bool{"udp": true, "tcp": true, "dot": true, "doh": true}
+	var t check.Target
+	switch {
+	case list == "addr":
+		if !strings.HasPrefix(id, "addr-") {
+			return fmt.Errorf("explicit address with id %q", id)
+		}
+		for _, a := range lists.FindAddrs(endpoint) {
+			if ip, err := netip.ParseAddr(a); err != nil || lists.IsPrivate(ip) {
+				return fmt.Errorf("explicit endpoint %q: a private address is written as private", endpoint)
+			}
+		}
+		return nil
+	case strings.HasSuffix(list, "-draft"):
+		cc := strings.TrimSuffix(list, "-draft")
+		d, ok := repo.FindDraft(cc, id)
+		if !ok {
+			return fmt.Errorf("no draft %s/%s", list, id)
+		}
+		t = check.DraftTarget(cc, d, all)
+	default:
+		r, ok := repo.Find(list, id)
+		if !ok {
+			return fmt.Errorf("no entry %s/%s in the lists", list, id)
+		}
+		t = check.TargetsOf(list, r, all)
+	}
+	for _, e := range t.Endpoints {
+		if e.Label == endpoint {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s/%s has no endpoint %q", list, id, endpoint)
+}
+
+// Private checks a run's bytes for what never belongs in one: an address anywhere but in an endpoint or an exit
+// field, a client subnet, a private address outside an explicit endpoint's "private".
+func Private(b []byte) error {
+	var errs []error
+	for n, line := range bytes.Split(bytes.TrimSpace(b), []byte("\n")) {
+		var obj map[string]any
+		if err := json.Unmarshal(line, &obj); err != nil {
+			continue // Parse reports it
+		}
+		for k, v := range obj {
+			for _, a := range addrsIn(v) {
+				ok := (k == "endpoint" || k == "exit") && obj["type"] != "run" && obj["type"] != "control"
+				if ip, err := netip.ParseAddr(a); err == nil && lists.IsPrivate(ip) && k == "exit" {
+					ok = false
+				}
+				if !ok {
+					errs = append(errs, fmt.Errorf("line %d: an address in %q: no address of the submitter goes in a run", n+1, k))
+				}
+			}
+			if s, isStr := v.(string); isStr && strings.Contains(s, "client-subnet") {
+				errs = append(errs, fmt.Errorf("line %d: a client subnet in %q", n+1, k))
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func addrsIn(v any) []string {
+	switch x := v.(type) {
+	case string:
+		return lists.FindAddrs(x)
+	case map[string]any:
+		var out []string
+		for _, y := range x {
+			out = append(out, addrsIn(y)...)
+		}
+		return out
+	case []any:
+		var out []string
+		for _, y := range x {
+			out = append(out, addrsIn(y)...)
+		}
+		return out
+	}
+	return nil
+}

@@ -1,0 +1,207 @@
+# China: resolvers with a documented source. README.md describes the fields. No first-hand report of a DNS tunnel
+# through any of them was found; the order of the research's candidates is: the ISP's resolver, AliDNS, DNSPod, 114DNS,
+# CNNIC.
+country: cn
+updated: 2026-12-05
+notes: |
+  - Forged UDP answers for blocked names are long-standing practice (USENIX Security 2021).
+  - FOCI 2026 (github.com/net4people/bbs/issues/581): from China "UDP+wait" and TCP segmentation work; Cloudflare's resolver
+    is blocked by address; encrypted DNS works with part of the resolvers, sometimes only without SNI.
+  - A self-run DNS server with DoH and DoT was blocked from inside China in under two days, January 2026
+    (brimflow.xyz/site-notes/dns-blocked-1).
+  - From inside China on 2026-09-29 the DoH of AliDNS, DNSPod and 360 worked; Cloudflare, Google, Quad9, AdGuard,
+    OpenDNS, doh.sb and NextDNS did not (xywork.work/archives/doh.html).
+  - nrcheck does not ask o-o.myaddr.l.google.com of these resolvers or from China: the GFW forges answers for
+    google.com names.
+resolvers:
+  - id: alidns
+    operator: AliDNS (Alibaba Cloud public DNS)
+    asn: [37963]
+    country: cn
+    endpoints:
+      - udp: 223.5.5.5
+      - tcp: 223.5.5.5
+      - udp: 223.6.6.6
+      - tcp: 223.6.6.6
+      - udp: 2400:3200::1
+      - udp: 2400:3200:baba::1
+      - https: https://dns.alidns.com/dns-query
+        note: blocked by SNI in Russia since 2026-08-21
+      - https: https://dns.alidns.com/dns-query
+        ip: 223.5.5.5
+      - tls: dns.alidns.com
+    access: public
+    filtering: unknown
+    sources:
+      - url: https://help.aliyun.com/dns/public-dns-free-version-access-speed-limit-notification
+        kind: operator-doc
+        date: 2024-09-30
+        checked: 2026-12-05
+        note: a limit on concurrent queries per recursive node and source address since 2024-09-30, "not a fixed threshold"
+      - url: https://xywork.work/archives/doh.html
+        kind: first-hand
+        date: 2026-09-29
+        checked: 2026-12-05
+        note: DoH by name and by address worked from inside China
+      - url: https://enterno.io/articles/public-dns-from-moscow-858-measurements
+        kind: first-hand
+        checked: 2026-12-05
+        note: from Selectel Moscow, 223.5.5.5 answered 33 of 33, median 20 ms
+    notes: 20 queries a second for DoH and DoT and 2000 bit/s for UDP are reported secondhand (V2EX).
+
+  - id: dnspod
+    operator: DNSPod Public DNS (Tencent)
+    asn: [132203]
+    country: cn
+    endpoints:
+      - udp: 119.29.29.29
+      - tcp: 119.29.29.29
+      - https: https://doh.pub/dns-query
+      - https: https://dns.pub/dns-query
+      - https: https://doh.pub/dns-query
+        ip: 1.12.12.12
+      - https: https://doh.pub/dns-query
+        ip: 120.53.53.53
+      - tls: dot.pub
+    access: public
+    filtering: unknown
+    sources:
+      - url: https://docs.dnspod.com/public-dns/public-dns-introduction/
+        kind: operator-doc
+        checked: 2026-12-05
+        note: one anycast address for every node (the 2022 page)
+      - url: https://xywork.work/archives/doh.html
+        kind: first-hand
+        date: 2026-09-29
+        checked: 2026-12-05
+        note: doh.pub, dns.pub, 1.12.12.12 and 120.53.53.53 answered DoH from inside China; dns.qq.com breaks in TLS
+    notes: >-
+      A limit of 20 queries a second per domain is reported secondhand: if so, a direct ceiling for a tunnel. doh.pub
+      worked from Rostelecom mobile in Russia on 2026-08-24 (research report; the source is not linked).
+
+  - id: dns360
+    operator: 360 Secure DNS
+    country: cn
+    endpoints:
+      - https: https://doh.360.cn/dns-query
+    access: public
+    filtering: unknown
+    sources:
+      - url: https://xywork.work/archives/doh.html
+        kind: first-hand
+        date: 2026-09-29
+        checked: 2026-12-05
+        note: answered DoH from inside China
+    notes: >-
+      The research says it filters; what it filters is not documented. Older lists give two plain addresses for it:
+      one is the entry ct-shanghai-101-226-4-6 with its own source, the other has none and is left out.
+
+  - id: ct-shanghai-101-226-4-6
+    operator: unconfirmed (360 in older lists, DNSPod in enterno's table), in China Telecom Shanghai's network
+    asn: [4811]
+    country: cn
+    endpoints:
+      - udp: 101.226.4.6
+    access: unknown
+    filtering: unknown
+    sources:
+      - url: https://enterno.io/articles/public-dns-from-moscow-858-measurements
+        kind: first-hand
+        checked: 2026-12-05
+        note: from Selectel Moscow it answered 25 of 33, median 256 ms (labelled DNSPod there)
+
+  - id: 114dns
+    operator: 114DNS
+    asn: [137702]
+    country: cn
+    endpoints:
+      - udp: 114.114.114.114
+      - tcp: 114.114.114.114
+    access: public
+    filtering: unknown
+    sources:
+      - url: https://enterno.io/articles/public-dns-from-moscow-858-measurements
+        kind: first-hand
+        checked: 2026-12-05
+        note: from Selectel Moscow, 33 of 33, median 59 ms
+      - url: https://xywork.work/archives/doh.html
+        kind: secondhand
+        date: 2026-09-29
+        checked: 2026-12-05
+        note: plain DNS only, no public DoH
+    notes: Anycast on others' networks (DB-IP gives China Telecom; IPinfo gives Zenlayer); 114DNS has no AS of its own.
+
+  - id: cnnic
+    operator: CNNIC public DNS
+    asn: [24151, 24406]
+    country: cn
+    endpoints:
+      - udp: 1.2.4.8
+      - udp: 210.2.4.8
+    access: public
+    filtering: unknown
+    sources:
+      - url: https://enterno.io/articles/public-dns-from-moscow-858-measurements
+        kind: first-hand
+        checked: 2026-12-05
+        note: from Selectel Moscow 1.2.4.8 answered 31 of 33, median 194 ms
+      - url: https://xywork.work/archives/doh.html
+        kind: secondhand
+        date: 2026-09-29
+        checked: 2026-12-05
+        note: plain DNS only, no public DoH
+
+  - id: baidu
+    operator: Baidu public DNS
+    asn: [38365]
+    country: cn
+    endpoints:
+      - udp: 180.76.76.76
+    access: public
+    filtering: unknown
+    sources:
+      - url: https://enterno.io/articles/public-dns-from-moscow-858-measurements
+        kind: first-hand
+        checked: 2026-12-05
+        note: from Selectel Moscow, 33 of 33, median 314 ms
+      - url: https://xywork.work/archives/doh.html
+        kind: secondhand
+        date: 2026-09-29
+        checked: 2026-12-05
+        note: plain DNS only, no public DoH
+
+  - id: isp-shanghai-telecom
+    operator: China Telecom Shanghai (an ISP resolver in an old list)
+    asn: [4812]
+    country: cn
+    endpoints:
+      - udp: 202.96.209.133
+      - udp: 202.96.209.5
+    access: unknown
+    filtering: unknown
+    sources: &aliyun-old
+      - url: https://developer.aliyun.com/article/416004
+        kind: secondhand
+        checked: 2026-12-05
+        note: an old list of ISP resolvers by province
+    notes: For the ISP's subscribers; whether it answers others is not known.
+
+  - id: isp-beijing-unicom
+    operator: China Unicom Beijing (an ISP resolver in an old list)
+    asn: [4808]
+    country: cn
+    endpoints:
+      - udp: 202.106.0.20
+    access: unknown
+    filtering: unknown
+    sources: *aliyun-old
+    notes: The old list says Beijing Telecom; the address is in China Unicom Beijing's AS4808.
+excluded:
+  - name: ByteDance / Volcano Engine public DNS
+    reason: the one source read says only that its address is not a DoH endpoint; nothing documents its plain DNS
+  - name: 360's second older address and 114DNS's second address
+    reason: no source to cite
+  - name: dns.qq.com
+    reason: its DoH breaks in TLS (xywork, 2026-09-29)
+  - name: open resolvers on wirewiki's China page
+    reason: found by a scanner, and wirewiki's terms forbid scraping its pages

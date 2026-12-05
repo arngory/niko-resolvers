@@ -1,0 +1,204 @@
+package lists
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const goodEntry = `
+  - id: good
+    operator: Example
+    asn: [64500]
+    country: ru
+    endpoints:
+      - udp: 192.0.2.53
+      - tcp: 192.0.2.53:5353
+      - tls: dot.example.test
+        ip: 192.0.2.54
+      - tls: 192.0.2.55
+        sni: dot.example.test
+      - https: https://doh.example.test/dns-query
+    access: public
+    filtering: none
+    sources:
+      - url: https://example.test/page
+        kind: operator-doc
+        date: 2026-11
+        checked: 2026-12-01
+`
+
+const goodDraft = `
+  - id: d-198-51-100-1
+    address: "198.51.100.1"
+    asn: 64501
+    as_org: Example Hosting
+    kind: hosting
+    status: draft
+    source:
+      type: scanner
+      name: wirewiki
+      url: https://www.wirewiki.com/dns-servers/ru
+      seen: 2026-12-05
+`
+
+const kinds = `
+- asn: 64501
+  name: Example Hosting
+  kind: hosting
+- asn: 64502
+  name: Example Broadband
+  kind: residential-or-cpe
+- asn: 64503
+  name: Example State
+  kind: unknown
+  state: true
+`
+
+// writeRepo makes a checkout with the given ru list body and ru drafts, the other lists minimal.
+func writeRepo(t *testing.T, ru, drafts string) string {
+	t.Helper()
+	root := t.TempDir()
+	write := func(path, s string) {
+		p := filepath.Join(root, path)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("data/as-kinds.yaml", kinds)
+	for _, cc := range Countries {
+		if cc != "ru" {
+			write("countries/"+cc+"/resolvers.yaml", "country: "+cc+"\nupdated: 2026-12-05\nnotes: none yet\nresolvers: []\n")
+		}
+	}
+	write("global/resolvers.yaml", "country: global\nupdated: 2026-12-05\nnotes: none yet\nresolvers: []\n")
+	write("countries/ru/resolvers.yaml", "country: ru\nupdated: 2026-12-05\nresolvers:"+ru)
+	if drafts != "" {
+		write("countries/ru/draft-scanned.yaml", "country: ru\nstatus: draft\nresolvers:"+drafts)
+	}
+	return root
+}
+
+func TestGood(t *testing.T) {
+	r, err := Load(writeRepo(t, goodEntry, goodDraft))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := r.Find("ru", "good"); !ok {
+		t.Error("the entry is not found")
+	}
+	if _, ok := r.FindDraft("ru", "d-198-51-100-1"); !ok {
+		t.Error("the draft is not found")
+	}
+}
+
+func TestBadEntries(t *testing.T) {
+	for _, tc := range []struct{ name, from, to, want string }{
+		{"unknown field", "    access: public", "    access: public\n    rating: 5", "field rating not found"},
+		{"no sources", `    sources:
+      - url: https://example.test/page
+        kind: operator-doc
+        date: 2026-11
+        checked: 2026-12-01
+`, "    sources: []\n", "no sources"},
+		{"bad access", "access: public", "access: everyone", "access"},
+		{"bad filtering", "filtering: none", "filtering: some", "filtering"},
+		{"bad source kind", "kind: operator-doc", "kind: rumour", "kind"},
+		{"source date in the future", "checked: 2026-12-01", "checked: 2099-01-01", "future"},
+		{"source not a URL", "url: https://example.test/page", "url: a friend", "not a web address"},
+		{"bad id", "id: good", "id: Good_One", "id must match"},
+		{"subnet", "udp: 192.0.2.53", "udp: 192.0.2.0/24", "no subnet"},
+		{"range", "udp: 192.0.2.53", "udp: 192.0.2.53-192.0.2.60", "no subnet, range"},
+		{"host name for udp", "udp: 192.0.2.53", "udp: dns.example.test", "not an IP address"},
+		{"loopback", "udp: 192.0.2.53", "udp: 127.0.0.1", "not a resolver's address"},
+		{"private, public access", "udp: 192.0.2.53", "udp: 10.1.2.3", "private"},
+		{"two transports", "      - udp: 192.0.2.53", "      - udp: 192.0.2.53\n        tcp: 192.0.2.53", "exactly one"},
+		{"http DoH", "https: https://doh.example.test/dns-query", "https: http://doh.example.test/dns-query", "https://"},
+		{"sni with a name", "        ip: 192.0.2.54", "        ip: 192.0.2.54\n        sni: other.example.test", "sni is for tls given as an address"},
+		{"no endpoints", `    endpoints:
+      - udp: 192.0.2.53
+      - tcp: 192.0.2.53:5353
+      - tls: dot.example.test
+        ip: 192.0.2.54
+      - tls: 192.0.2.55
+        sni: dot.example.test
+      - https: https://doh.example.test/dns-query
+`, "    endpoints: []\n", "no endpoints"},
+		{"bad country", "country: ru\n    endpoints", "country: RUS\n    endpoints", "two lower-case"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if !strings.Contains(goodEntry, tc.from) {
+				t.Fatalf("%q is not in the good entry", tc.from)
+			}
+			_, err := Load(writeRepo(t, strings.Replace(goodEntry, tc.from, tc.to, 1), ""))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestBadDrafts(t *testing.T) {
+	for _, tc := range []struct{ name, from, to, want string }{
+		{"residential", "asn: 64501\n    as_org: Example Hosting\n    kind: hosting", "asn: 64502\n    as_org: Example Broadband\n    kind: residential-or-cpe", "residential-or-cpe stays out"},
+		{"state", "asn: 64501\n    as_org: Example Hosting\n    kind: hosting", "asn: 64503\n    as_org: Example State\n    kind: unknown", "state body"},
+		{"kind against the table", "kind: hosting", "kind: isp-infra", "data/as-kinds.yaml says"},
+		{"AS not in the table", "asn: 64501", "asn: 64599", "is not in data/as-kinds.yaml"},
+		{"not a draft", "    status: draft", "    status: curated", "status must be draft"},
+		{"no scanner", "type: scanner", "type: friend", "source.type"},
+		{"subnet", `address: "198.51.100.1"`, `address: "198.51.100.0/24"`, "no subnet"},
+		{"port", `address: "198.51.100.1"`, `address: "198.51.100.1:53"`, "bare address"},
+		{"id", "id: d-198-51-100-1", "id: x-198-51-100-1", "start with d-"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if !strings.Contains(goodDraft, tc.from) {
+				t.Fatalf("%q is not in the good draft", tc.from)
+			}
+			_, err := Load(writeRepo(t, goodEntry, strings.Replace(goodDraft, tc.from, tc.to, 1)))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestCrossChecks(t *testing.T) {
+	// one address in two places
+	dup := strings.Replace(goodDraft, "198.51.100.1", "192.0.2.53", 1)
+	if _, err := Load(writeRepo(t, goodEntry, dup)); err == nil || !strings.Contains(err.Error(), "is in") {
+		t.Errorf("an address in a list and a draft passed: %v", err)
+	}
+	// an excluded item with an address
+	ex := goodEntry + "excluded:\n  - name: a scanned one\n    reason: found at 198.51.100.7\n"
+	if _, err := Load(writeRepo(t, ex, "")); err == nil || !strings.Contains(err.Error(), "never carries an address") {
+		t.Errorf("an address in excluded passed: %v", err)
+	}
+	// also naming nothing
+	also := "\n  []\nalso: [global/nothing]\n"
+	if _, err := Load(writeRepo(t, also, "")); err == nil || !strings.Contains(err.Error(), "no such entry") {
+		t.Errorf("a dangling also passed: %v", err)
+	}
+}
+
+func TestFindAddrs(t *testing.T) {
+	for s, want := range map[string]int{
+		"found at 198.51.100.7:53":         1,
+		"subnet 203.0.113.0/24":            1,
+		"v6 2001:db8::1 and [2001:db8::2]": 2,
+		"at 12:30, version 1.2.3":          0,
+		"AS64500 and 2026-12-05":           0,
+	} {
+		if got := FindAddrs(s); len(got) != want {
+			t.Errorf("%q: %v", s, got)
+		}
+	}
+}
+
+// The repository's own lists pass.
+func TestRepositoryLists(t *testing.T) {
+	if _, err := Load("../.."); err != nil {
+		t.Fatal(err)
+	}
+}

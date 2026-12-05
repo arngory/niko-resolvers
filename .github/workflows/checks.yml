@@ -1,0 +1,109 @@
+name: Checks
+
+# What a change brings to main (CONTRIBUTING.md): its messages, its secrets, and the code and lists themselves (vet,
+# tests, nrcheck validate). On a pull request, and on an edit of its title or description, which a squash merge makes
+# main's commit of; and on a push to main, so that main's own state is checked too.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+# one run per pull request or branch: a newer push or edit cancels the run it supersedes
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # no bare #N in the commits, the title or the description: GitHub links a bare #N to an issue of this repository
+  commits:
+    name: Commit messages
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # the commits the pull request brings: those of its head not on its base as the base is now. The script is the
+      # base's, not the pull request's (the pull request's only while the base has none)
+      - env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          script="$RUNNER_TEMP/bare-refs.py"
+          git show "origin/$BASE_REF:.github/scripts/bare-refs.py" > "$script" 2> /dev/null ||
+            cp .github/scripts/bare-refs.py "$script"
+          python3 -I "$script" "origin/$BASE_REF" "$HEAD"
+
+  # keys and tokens in the commits: gitleaks from its module (sum.golang.org checks what go install takes), findings
+  # shown redacted. On a pull request its rules and ignored findings are the base's .gitleaks.toml and
+  # .gitleaksignore, not the pull request's, and a gitleaks:allow comment is not taken: an exception is a pull
+  # request of its own and counts from the next one. On a push to main: the pushed commits (all of them on the first
+  # push) under main's rules.
+  secrets:
+    name: Secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # the Go that builds gitleaks is this file's, not a go.mod's the pull request can change
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4"
+          cache: false
+      - env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          config="$RUNNER_TEMP/gitleaks.toml" ignore="$RUNNER_TEMP/gitleaksignore"
+          if [ "$EVENT" = pull_request ]; then
+            ref="origin/$BASE_REF" range="origin/$BASE_REF..$PR_HEAD"
+          else
+            ref="$SHA" range="$BEFORE..$SHA"
+            # the first push to main has no commit before it: all of history
+            if ! git cat-file -e "$BEFORE^{commit}" 2> /dev/null; then range="$SHA"; fi
+          fi
+          if ! git show "$ref:.gitleaks.toml" > "$config" 2> /dev/null; then
+            printf '[extend]\nuseDefault = true\n' > "$config"
+          fi
+          git show "$ref:.gitleaksignore" > "$ignore" 2> /dev/null || : > "$ignore"
+          rm -f .gitleaks.toml .gitleaksignore
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          "$RUNNER_TEMP/bin/gitleaks" git --no-banner --redact --verbose --config "$config" --ignore-gitleaks-allow \
+            --gitleaks-ignore-path "$ignore" --log-opts="$range" .
+
+  # the code and the lists: vet, the tests (with the race detector), and nrcheck validate over every list and run.
+  # No cache, so nothing a pull request writes is read by another run. The tests use local fake servers only.
+  go:
+    name: Go and lists
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4"
+          cache: false
+      - name: Vet and test
+        run: |
+          umask 022
+          test -z "$(gofmt -l .)" || { gofmt -l .; echo "gofmt: the files above are not formatted"; exit 1; }
+          go vet ./...
+          go test -race -count=1 ./...
+      - name: nrcheck validate
+        run: go run ./cmd/nrcheck validate

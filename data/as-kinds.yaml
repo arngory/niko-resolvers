@@ -1,0 +1,214 @@
+# What kind of network an AS is, for the draft lists (README.md, «Draft lists»). The AS numbers are those of the
+# research's tables (bgp.he.net, RIPEstat) and of the drafts; the kind is the maintainers' reading of what the AS is:
+# - hosting: data centres, clouds, VPS and hosting companies;
+# - isp-infra: a carrier's backbone or business network, an exchange;
+# - residential-or-cpe: a network that sells access to homes, offices or phones; an open resolver there is most
+#   likely someone's router: never listed, not even as a draft;
+# - unknown: not known.
+# state: true marks a network run by or for a state body: none of its addresses goes into a draft.
+# Ascending by AS number.
+- asn: 3216
+  name: "VimpelCom (Beeline)"
+  kind: residential-or-cpe
+- asn: 4134
+  name: "China Telecom (CHINANET backbone)"
+  kind: residential-or-cpe
+- asn: 4809
+  name: "China Telecom CN2"
+  kind: isp-infra
+- asn: 4837
+  name: "China Unicom"
+  kind: residential-or-cpe
+- asn: 8193
+  name: "Uzbektelecom"
+  kind: residential-or-cpe
+- asn: 8359
+  name: "MTS"
+  kind: residential-or-cpe
+- asn: 8402
+  name: "VimpelCom (Beeline home internet)"
+  kind: residential-or-cpe
+- asn: 8449
+  name: "ElCat"
+  kind: residential-or-cpe
+  note: "also Kyrgyzstan's only operator of international traffic"
+- asn: 9002
+  name: "RETN"
+  kind: isp-infra
+- asn: 9049
+  name: "ER-Telecom (Dom.ru)"
+  kind: residential-or-cpe
+- asn: 9123
+  name: "Timeweb"
+  kind: hosting
+- asn: 9198
+  name: "Kazakhtelecom"
+  kind: residential-or-cpe
+- asn: 9808
+  name: "China Mobile"
+  kind: residential-or-cpe
+- asn: 9929
+  name: "China Unicom industrial internet"
+  kind: isp-infra
+- asn: 12365
+  name: "Sarkor Telecom"
+  kind: residential-or-cpe
+- asn: 12389
+  name: "Rostelecom"
+  kind: residential-or-cpe
+- asn: 12764
+  name: "AKNET"
+  kind: residential-or-cpe
+- asn: 12997
+  name: "Kyrgyztelecom"
+  kind: residential-or-cpe
+- asn: 13174
+  name: "MTS (MTSNet)"
+  kind: residential-or-cpe
+  note: "also MTS's business resolvers, in countries/ru/resolvers.yaml"
+- asn: 20485
+  name: "TransTeleCom (TTK)"
+  kind: residential-or-cpe
+- asn: 21127
+  name: "TransTeleCom (TTK)"
+  kind: residential-or-cpe
+- asn: 21299
+  name: "Kar-Tel (Beeline Kazakhstan)"
+  kind: residential-or-cpe
+- asn: 23764
+  name: "China Telecom Global (CTGNet)"
+  kind: isp-infra
+- asn: 24955
+  name: "Ufanet"
+  kind: residential-or-cpe
+- asn: 25159
+  name: "MegaFon"
+  kind: residential-or-cpe
+- asn: 25513
+  name: "MGTS"
+  kind: residential-or-cpe
+- asn: 28910
+  name: "Uzbektelecom"
+  kind: residential-or-cpe
+- asn: 29061
+  name: "Saima Telecom"
+  kind: residential-or-cpe
+- asn: 29182
+  name: "JSC IOT"
+  kind: hosting
+  note: "a hosting company"
+- asn: 29355
+  name: "Kcell"
+  kind: residential-or-cpe
+- asn: 29555
+  name: "Mobile Telecom-Service (Tele2/Altel)"
+  kind: residential-or-cpe
+- asn: 31133
+  name: "MegaFon"
+  kind: residential-or-cpe
+- asn: 31203
+  name: "Sharq Telekom"
+  kind: residential-or-cpe
+- asn: 34250
+  name: "Uzbektelecom"
+  kind: residential-or-cpe
+- asn: 34718
+  name: "IST Telekom"
+  kind: residential-or-cpe
+- asn: 35104
+  name: "QMOBILE (Jusan Mobile)"
+  kind: residential-or-cpe
+- asn: 35168
+  name: "TNS-Plus"
+  kind: residential-or-cpe
+- asn: 35566
+  name: "Kar-Tel (Beeline Kazakhstan)"
+  kind: residential-or-cpe
+- asn: 41202
+  name: "Unitel (Beeline Uzbekistan)"
+  kind: residential-or-cpe
+- asn: 41329
+  name: "Sky Mobile"
+  kind: residential-or-cpe
+- asn: 41740
+  name: "MSK-IX, the national domain name system (NSDI)"
+  kind: isp-infra
+  state: true
+  note: "NSDI is the state's resolver system; its public addresses are curated in countries/ru/resolvers.yaml"
+- asn: 41750
+  name: "Mega-Line"
+  kind: residential-or-cpe
+- asn: 41798
+  name: "Transtelecom (Kazakhstan)"
+  kind: residential-or-cpe
+- asn: 43727
+  name: "Kvant-Telecom"
+  kind: isp-infra
+- asn: 43832
+  name: "MSK-IX"
+  kind: isp-infra
+- asn: 47237
+  name: "NUR Telecom (O!)"
+  kind: residential-or-cpe
+- asn: 47764
+  name: "VK (VK Cloud)"
+  kind: hosting
+- asn: 48503
+  name: "Mobile Telecom-Service (Tele2/Altel)"
+  kind: residential-or-cpe
+- asn: 48716
+  name: "PS Internet Company"
+  kind: hosting
+- asn: 49273
+  name: "COSCOM (Ucell)"
+  kind: residential-or-cpe
+- asn: 49505
+  name: "Selectel"
+  kind: hosting
+- asn: 50223
+  name: "Alfa Telecom (MEGA)"
+  kind: residential-or-cpe
+- asn: 50340
+  name: "Selectel"
+  kind: hosting
+- asn: 50482
+  name: "Kazakhtelecom"
+  kind: residential-or-cpe
+- asn: 57304
+  name: "RETN"
+  kind: isp-infra
+- asn: 58453
+  name: "China Mobile International (CMI)"
+  kind: isp-infra
+- asn: 59668
+  name: "Turon Media"
+  kind: residential-or-cpe
+- asn: 61399
+  name: "KG-IX"
+  kind: isp-infra
+- asn: 197556
+  name: "Kar-Tel (Beeline Kazakhstan)"
+  kind: residential-or-cpe
+- asn: 197695
+  name: "REG.RU"
+  kind: hosting
+- asn: 198610
+  name: "Beget"
+  kind: hosting
+- asn: 201767
+  name: "Uzbektelecom"
+  kind: residential-or-cpe
+- asn: 202422
+  name: "G-Core Labs (Almaty)"
+  kind: hosting
+- asn: 202660
+  name: "Uzbektelecom"
+  kind: residential-or-cpe
+- asn: 206026
+  name: "Kar-Tel (Beeline Kazakhstan)"
+  kind: residential-or-cpe
+- asn: 207966
+  name: "AO State Technical Service (Kazakhstan)"
+  kind: unknown
+  state: true
+  note: "a state body"

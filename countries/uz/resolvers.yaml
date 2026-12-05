@@ -1,0 +1,14 @@
+# Uzbekistan. README.md describes the fields. No resolver of an Uzbek operator has a documented source yet: check
+# your network's own resolver with -addr, and the entries named under "also".
+country: uz
+updated: 2026-12-05
+notes: |
+  - Until 2024 all traffic abroad went through Uzbektelecom; since June 2024 and 2025-01-01 operators may connect
+    directly, in a pilot until 2030 (gazeta.uz, kun.uz).
+  - Banks must cut sessions through VPNs since 2026-04-22; in October 2026 the ministry said VPNs are not banned.
+  - Uzbektelecom's (AS28910) upstreams are varied: RETN, Rostelecom, Telegraph42, Lumen, NTT, CMI and others.
+  - wirewiki lists no open resolver in the country.
+  - The research's order of candidates: the ISP's resolver, Yandex, a foreign one over UDP. No evidence.
+also:
+  - ru/yandex-basic
+resolvers: []

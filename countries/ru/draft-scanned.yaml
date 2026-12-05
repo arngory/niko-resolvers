@@ -1,0 +1,22 @@
+# Open resolvers in Russia that scanners found: DRAFTS, not services. README.md («Draft lists») says why they are
+# apart: an open resolver found by scanning is often someone's misconfigured machine, they die and change often, and
+# some may be honeypots. nrcheck takes a draft only with -include-draft and its -id. Addresses in access networks
+# (residential-or-cpe in data/as-kinds.yaml) and of state bodies are left out.
+country: ru
+status: draft
+resolvers:
+  - id: d-91-240-86-14
+    address: "91.240.86.14"
+    asn: 29182
+    as_org: "JSC IOT"
+    kind: hosting
+    status: draft
+    source:
+      type: scanner
+      name: trickest/resolvers
+      url: https://github.com/trickest/resolvers/blob/6047aa832a85852caa6ec7d0c2e071bd823a749e/resolvers.txt
+      seen: 2026-12-05
+    notes: >-
+      In the list as of its commit of 2026-10-16 (MIT). Users report it working on MegaFon in Nizhny Novgorod for
+      months, then dead, then working for another (ntc.party topic 23730, posts 21, 30 and 31, 2026-05 to 2026-10). The
+      same AS as Comss.one's addresses. Not offered to the public by anyone found.
