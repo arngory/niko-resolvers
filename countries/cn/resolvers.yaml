@@ -204,4 +204,4 @@ excluded:
   - name: dns.qq.com
     reason: its DoH breaks in TLS (xywork, 2026-09-29)
   - name: open resolvers on wirewiki's China page
-    reason: found by a scanner, and wirewiki's terms forbid scraping its pages
+    reason: found by a scanner, and wirewiki's terms forbid scraping its pages; trickest/resolvers' addresses in Alibaba's network are in draft-scanned.yaml

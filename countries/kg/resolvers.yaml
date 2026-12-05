@@ -15,3 +15,5 @@ resolvers: []
 excluded:
   - name: open resolvers on wirewiki's Kyrgyzstan page (ElCat, Kyrgyztelecom, AKNET and others)
     reason: found by a scanner, nearly all in access networks; wirewiki's terms forbid scraping its pages
+  - name: open resolvers of trickest/resolvers
+    reason: all 14 in access networks, most likely subscribers' routers

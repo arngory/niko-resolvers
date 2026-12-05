@@ -1,0 +1,11 @@
+# Open resolvers in Kazakhstan that a scanner found: DRAFTS, not services. README.md («Draft lists») says why
+# they are apart: an open resolver found by scanning is often someone's misconfigured machine, they die and
+# change often, and some may be honeypots. nrcheck takes a draft only with -include-draft and its -id.
+# From trickest/resolvers (MIT) at commit 6047aa832a85 (2026-10-16); country and AS by DB-IP Lite. Addresses
+# in access networks (residential-or-cpe in data/as-kinds.yaml) and of state bodies are left out. One line
+# per address, by AS number.
+country: kz
+status: draft
+resolvers:
+  - {id: d-213-157-57-133, address: "213.157.57.133", asn: 8393, as_org: "\"ASTEL\" JSC", kind: isp-infra, status: draft, source: &trickest {type: scanner, name: trickest/resolvers, url: https://github.com/trickest/resolvers/blob/6047aa832a85852caa6ec7d0c2e071bd823a749e/resolvers.txt, commit: 6047aa832a85852caa6ec7d0c2e071bd823a749e, seen: 2026-10-16}}
+  - {id: d-5-188-65-93, address: "5.188.65.93", asn: 200590, as_org: "NLS Kazakhstan LLC", kind: hosting, status: draft, source: *trickest}

@@ -151,6 +151,7 @@ func TestBadDrafts(t *testing.T) {
 		{"subnet", `address: "198.51.100.1"`, `address: "198.51.100.0/24"`, "no subnet"},
 		{"port", `address: "198.51.100.1"`, `address: "198.51.100.1:53"`, "bare address"},
 		{"id", "id: d-198-51-100-1", "id: x-198-51-100-1", "start with d-"},
+		{"commit", "seen: 2026-12-05", "commit: main\n      seen: 2026-12-05", "full commit hash"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if !strings.Contains(goodDraft, tc.from) {
