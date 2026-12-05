@@ -124,8 +124,11 @@ func TestAuthorship(t *testing.T) {
 - {label: proj-1, country: ru, kind: hosting, contributor: project, github: the-owner, github_id: 1000, since: 2026-12-01}
 - {label: alice-mts, country: ru, kind: mobile, contributor: alice, github: alice-gh, github_id: 2001, asn: 64501, since: 2026-12-01}
 `), 0o644)
+	tree := t.TempDir()
+	os.MkdirAll(filepath.Join(tree, "measurements", "ru"), 0o755)
 	run := func(author int64, files ...string) error {
-		args := append([]string{"-base", reg, "-author-id", fmt.Sprint(author), "-owner-id", "1000", "--"}, files...)
+		args := append([]string{"-base", reg, "-head-registry", reg, "-base-tree", tree, "-author-id", fmt.Sprint(author),
+			"-owner-id", "1000", "--"}, files...)
 		return cmdAuthorship(args, io.Discard)
 	}
 	for _, tc := range []struct {
@@ -157,7 +160,46 @@ func TestAuthorship(t *testing.T) {
 	// an empty base registry: nothing is registered
 	empty := filepath.Join(t.TempDir(), "empty.yaml")
 	os.WriteFile(empty, nil, 0o644)
-	if err := cmdAuthorship([]string{"-base", empty, "-author-id", "5", "-owner-id", "6", "--", "measurements/ru/2026-12-05-alice-mts.jsonl"}, io.Discard); err != nil {
+	if err := cmdAuthorship([]string{"-base", empty, "-head-registry", empty, "-base-tree", tree, "-author-id", "5",
+		"-owner-id", "6", "--", "measurements/ru/2026-12-05-alice-mts.jsonl"}, io.Discard); err != nil {
 		t.Errorf("empty registry: %v", err)
+	}
+}
+
+// A label is registered fresh, and a registered one is never rebound.
+func TestRegistration(t *testing.T) {
+	dir := t.TempDir()
+	put := func(name, s string) string {
+		p := filepath.Join(dir, name)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte(s), 0o644)
+		return p
+	}
+	const alice = "- {label: alice-mts, country: ru, kind: mobile, contributor: alice, github: alice-gh, github_id: 2001, asn: 64501, since: 2026-12-01}\n"
+	base := put("base.yaml", alice)
+	tree := filepath.Join(dir, "tree")
+	// a squatter's file under a label nobody registered yet, dated after the since it will be given
+	put("tree/measurements/kz/2026-12-20-squat.tunnel.yaml", "anything")
+	check := func(head string, files ...string) error {
+		args := append([]string{"-base", base, "-head-registry", put("head.yaml", head), "-base-tree", tree,
+			"-author-id", "1000", "-owner-id", "1000", "--", "data/vantages.yaml"}, files...)
+		return cmdAuthorship(args, io.Discard)
+	}
+	squat := alice + "- {label: squat, country: kz, kind: mobile, contributor: sq, github: sq-gh, github_id: 3001, asn: 64503, since: 2026-12-05}\n"
+	if err := check(squat); err == nil || !strings.Contains(err.Error(), "fresh label") {
+		t.Errorf("a new label with a file in the base: %v", err)
+	}
+	fresh := alice + "- {label: fresh, country: kz, kind: mobile, contributor: fr, github: fr-gh, github_id: 3002, asn: 64503, since: 2026-12-05}\n"
+	if err := check(fresh, "measurements/kz/2026-12-05-fresh.tunnel.yaml"); err != nil {
+		t.Errorf("a new label with no file in the base (and the owner's first file under it): %v", err)
+	}
+	if err := check(strings.Replace(alice, "github_id: 2001", "github_id: 2002", 1)); err == nil || !strings.Contains(err.Error(), "keeps its github_id") {
+		t.Errorf("rebinding a label's github_id: %v", err)
+	}
+	if err := check(strings.Replace(alice, "since: 2026-12-01", "since: 2026-11-01", 1)); err == nil || !strings.Contains(err.Error(), "keeps its github_id and since") {
+		t.Errorf("moving a label's since: %v", err)
+	}
+	if err := check(""); err != nil {
+		t.Errorf("removing a label: %v", err)
 	}
 }

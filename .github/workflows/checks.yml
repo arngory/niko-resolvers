@@ -116,14 +116,17 @@ jobs:
           OWNER_ID: ${{ github.event.repository.owner.id }}
         run: |
           set -o pipefail
-          registry="$RUNNER_TEMP/vantages.yaml" base="$RUNNER_TEMP/base" bin="$RUNNER_TEMP/nrcheck-authorship"
+          registry="$RUNNER_TEMP/vantages.yaml" head="$RUNNER_TEMP/head-vantages.yaml"
+          base="$RUNNER_TEMP/base" bin="$RUNNER_TEMP/nrcheck-authorship"
           git show "origin/$BASE_REF:data/vantages.yaml" > "$registry" 2> /dev/null || : > "$registry"
+          git show "$HEAD:data/vantages.yaml" > "$head" 2> /dev/null || : > "$head"
           git worktree add --detach "$base" "origin/$BASE_REF"
           src="$base"
           grep -q '"authorship"' "$base/cmd/nrcheck/main.go" 2> /dev/null || src="$PWD"
           (cd "$src" && go build -o "$bin" ./cmd/nrcheck)
           git diff -z --name-only --no-renames "origin/$BASE_REF...$HEAD" |
-            xargs -0 -r "$bin" authorship -base "$registry" -author-id "$AUTHOR_ID" -owner-id "$OWNER_ID" --
+            xargs -0 -r "$bin" authorship -base "$registry" -head-registry "$head" -base-tree "$base" \
+              -author-id "$AUTHOR_ID" -owner-id "$OWNER_ID" --
       - name: Vet and test
         run: |
           umask 022

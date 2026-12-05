@@ -360,8 +360,14 @@ the owner changes**:
   believe the contributor is distinct from those already registered. That is the owner's judgement; CI cannot check
   it;
 - **a registered label is a fresh one.** Anyone may file measurements under an unregistered label, so someone could
-  file them early under a label they hope a real contributor will be given. `nrcheck validate` refuses a registry line
-  whose label already has measurement files dated before its `since`: the owner picks a label no file uses yet;
+  file them early, with any date, under a label they hope a real contributor will be given. So the pull request that
+  registers a label is refused if the base branch already has **any** measurement file under it, in any country
+  directory and of any date (`nrcheck authorship`, below): the owner picks a label no file uses yet. Files that the
+  registering pull request itself adds under the new label are the owner's, who alone may change the registry.
+  `nrcheck validate` also refuses a registry line whose label has files dated before its `since`;
+- **a registered label is never rebound**: a pull request that changes an existing line's `github_id` or `since` is
+  refused, since it would hand the label's history to another account or reach back over files it did not cover. The
+  owner registers a fresh label instead;
 - files under labels not in the registry are fine: they validate and stay in `measurements/` as information, but
   never count and never reach a release.
 
@@ -382,6 +388,8 @@ authorship», a step of the required check «Go and lists», runs `nrcheck autho
   renamed and then taken by someone else;
 - a pull request that changes `data/vantages.yaml` must come from the repository's owner (`owner.id` of the
   repository in the event, not a name or number in code);
+- it compares the pull request's registry (`git show <head>:data/vantages.yaml`) with the base's: a label new in it
+  must have no measurement file in the base's tree, and a label in both must keep its `github_id` and `since`;
 - files under unregistered labels are anyone's;
 - on a push to `main` it is skipped.
 
