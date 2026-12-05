@@ -117,3 +117,74 @@ func TestRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+const goodTunnel = `schema: 1
+date: 2026-12-05
+vantage: {country: ru, kind: mobile, label: test-msk, operator: Example, asn: 64500}
+sessions:
+  - entry: ru/yandex-basic
+    endpoint: udp://77.88.8.8:53
+    engine: dnstt
+    ok: true
+    minutes: 10
+    rate_qps: 20
+    throttled: true
+    note: pages loaded; slowed down after a minute
+`
+
+func TestTunnel(t *testing.T) {
+	repo, err := lists.Load("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	put := func(dir, name, s string) string {
+		path := filepath.Join(dir, name)
+		os.WriteFile(path, []byte(s), 0o644)
+		return path
+	}
+	if err := Tunnel(repo, "ru", put(t.TempDir(), "2026-12-05-test-msk.tunnel.yaml", goodTunnel)); err != nil {
+		t.Fatalf("a good tunnel file refused: %v", err)
+	}
+	for _, tc := range []struct{ name, from, to, want string }{
+		{"file name", "", "", "file's name"},
+		{"unknown field", "    minutes: 10", "    minutes: 10\n    client_ip: x", "field client_ip not found"},
+		{"engine", "engine: dnstt", "engine: iodine", "engine is one of"},
+		{"no ok", "    ok: true\n", "", "ok is required"},
+		{"too fast", "rate_qps: 20", "rate_qps: 51", "at most 50"},
+		{"too long", "minutes: 10", "minutes: 16", "minutes 1 to 15"},
+		{"throttled with no rate", "    rate_qps: 20\n", "", "throttled needs"},
+		{"a draft", "entry: ru/yandex-basic", "entry: ru-draft/d-91-240-86-14", "curated list"},
+		{"unknown entry", "entry: ru/yandex-basic", "entry: ru/nope", "no entry ru/nope"},
+		{"endpoint not the entry's", "udp://77.88.8.8:53", "udp://198.51.100.9:53", "has no endpoint"},
+		{"address in the note", "after a minute", "after a minute from 203.0.113.5", "address in the note"},
+		{"address in the vantage", "operator: Example", "operator: home 203.0.113.5", "address in the vantage"},
+		{"country dir", "country: ru", "country: kz", "vantage country"},
+		{"vantage kind", "kind: mobile", "kind: satellite", "vantage kind"},
+		{"future", "date: 2026-12-05", "date: 2099-12-05", "future"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			name := "2026-12-05-test-msk.tunnel.yaml"
+			if tc.name == "file name" {
+				name = "2026-12-04-test-msk.tunnel.yaml"
+			} else if !strings.Contains(goodTunnel, tc.from) {
+				t.Fatalf("%q is not in the good file", tc.from)
+			}
+			if tc.name == "future" {
+				name = "2099-12-05-test-msk.tunnel.yaml"
+			}
+			err := Tunnel(repo, "ru", put(t.TempDir(), name, strings.Replace(goodTunnel, tc.from, tc.to, 1)))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err %v, want %q", err, tc.want)
+			}
+		})
+	}
+	// the run of the same date and label must have the same vantage
+	dir := t.TempDir()
+	run := goodRun()
+	run.Header.Vantage.ASN = 64999
+	write(t, dir, "2026-12-05-test-msk.jsonl", run, func(s string) string { return s })
+	if err := Tunnel(repo, "ru", put(dir, "2026-12-05-test-msk.tunnel.yaml", goodTunnel)); err == nil ||
+		!strings.Contains(err.Error(), "vantage differs") {
+		t.Errorf("a vantage other than its run's: %v", err)
+	}
+}

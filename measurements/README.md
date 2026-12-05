@@ -4,7 +4,8 @@ English below. Здесь результаты прогонов `nrcheck check`:
 каталогу на страну, откуда сделан прогон. Как прислать свои — [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 Results of `nrcheck check` runs, one directory per country the run was made from: `<cc>/<date>-<label>.jsonl` and its
-`.md` summary. None yet.
+`.md` summary; and of tunnel sessions, `<cc>/<date>-<label>.tunnel.yaml`. None yet. A release
+([docs/RELEASES.md](../docs/RELEASES.md) §4) summarizes both per entry and vantage point.
 
 ## The run file
 
@@ -32,3 +33,45 @@ One JSON object per line, in this order:
 `nrcheck validate` checks every file here: the format, the file's name against its header, that every entry and
 endpoint is one of the lists, that no address is anywhere but in an `endpoint` of the lists or an `exit`, and that the
 `.md` is what `nrcheck summarize` writes.
+
+## The tunnel file
+
+What real tunnel sessions through entries of the lists did from one vantage point on one day. `nrcheck` runs no
+tunnel: the person who ran the sessions writes this file by hand, next to the run of the same date and label if
+there is one (then the vantage must be the same).
+
+```yaml
+schema: 1
+date: 2026-12-05                  # UTC
+vantage:                          # as in a run: country (the directory), kind, label (the file name), optional
+  country: ru                     #   operator and asn; never an address
+  kind: mobile
+  label: t2-spb
+  operator: T2
+  asn: 12958
+sessions:
+  - entry: ru/yandex-basic        # <list>/<id> of a curated list; never a draft or an -addr address
+    endpoint: udp://77.88.8.8:53  # optional: one of the entry's endpoints, as nrcheck labels them
+    engine: dnstt                 # dnstt | masterdns | slipstream
+    ok: true                      # the tunnel carried data both ways
+    minutes: 10                   # 1 to 15
+    rate_qps: 20                  # optional: the highest steady rate of queries a second to the resolver, at most 50
+    throttled: true               # optional: throttling began at rate_qps; without it, not reached at rate_qps
+    note: pages loaded; answers slowed after a minute   # optional, up to 200 characters, no address
+```
+
+A session is a real use of the tunnel at a modest rate, **never a flood**: at most 50 queries a second to one resolver
+address and 15 minutes, one session at a time through one resolver (docs/RELEASES.md §4.3). `nrcheck validate` checks
+the format, the name, the entries and endpoints, the caps and that no address is in the file but an endpoint's.
+
+## What a release takes from them
+
+Per entry and per `<date>-<label>`, the release's summary (docs/RELEASES.md §4.1):
+
+| Summary key | From |
+|---|---|
+| `vantage` | `kind`, `country`, `asn`, and `project` if `data/project-vantages.yaml` lists the label with the same country, kind and AS; never the label or operator |
+| `probe_small`, `probe_large`, `max_answer`, `edns`, `case0x20` | the run's `probe-small` and `probe-large` results (`probe`, `txt_bytes`, `edns`, `case0x20`) |
+| `udp`, `tcp` | whether a query of the run over that transport got an answer |
+| `intercepted` | the run's `control` lines |
+| `dnstt`, `masterdns`, `slipstream`, `rate_qps`, `throttled` | the tunnel file's sessions |

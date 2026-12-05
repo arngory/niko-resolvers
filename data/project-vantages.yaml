@@ -1,0 +1,4 @@
+# Vantage points the project itself runs. A measurement made from one of them (its label, country, kind and AS all
+# as here) counts alone towards a release; any other needs a second from a vantage point in another AS
+# (docs/RELEASES.md «Outside contributions»). Only the owner changes this file. None yet.
+[]

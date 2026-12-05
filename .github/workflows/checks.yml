@@ -107,3 +107,15 @@ jobs:
           go test -race -count=1 ./...
       - name: nrcheck validate
         run: go run ./cmd/nrcheck validate
+      # a release's files still build from this checkout (docs/RELEASES.md): the build the release runs, with the
+      # test vectors' epoch 0 and the commit's time, twice, and the two must be the same bytes. Nothing is signed,
+      # kept or published
+      - name: nrcheck build
+        run: |
+          built="$(git show -s --format=%ct HEAD)"
+          for out in a b; do
+            go run ./cmd/nrcheck build -o "$RUNNER_TEMP/release-$out" -epoch 0 -version 1 -built "$built"
+          done
+          cmp "$RUNNER_TEMP/release-a/resolvers.json" "$RUNNER_TEMP/release-b/resolvers.json"
+          cmp "$RUNNER_TEMP/release-a/manifest.json" "$RUNNER_TEMP/release-b/manifest.json"
+          wc -c "$RUNNER_TEMP"/release-a/*

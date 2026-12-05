@@ -45,12 +45,13 @@ type Header struct {
 }
 
 // Vantage is where the run was made from, as the submitter describes it.
+// A tunnel file (tunnel.go) has the same, in YAML.
 type Vantage struct {
-	Country  string `json:"country"`
-	Kind     string `json:"kind"`
-	Label    string `json:"label"`
-	Operator string `json:"operator,omitempty"`
-	ASN      int    `json:"asn,omitempty"`
+	Country  string `json:"country" yaml:"country"`
+	Kind     string `json:"kind" yaml:"kind"`
+	Label    string `json:"label" yaml:"label"`
+	Operator string `json:"operator,omitempty" yaml:"operator,omitempty"`
+	ASN      int    `json:"asn,omitempty" yaml:"asn,omitempty"`
 }
 
 // Options are what the run did.

@@ -1,0 +1,382 @@
+package release
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/arngory/niko-resolvers/internal/lists"
+	"github.com/arngory/niko-resolvers/internal/record"
+)
+
+// entry is a curated entry with one UDP endpoint at 192.0.2.<n>.
+func entry(id, access, n string) string {
+	return `
+  - id: ` + id + `
+    operator: Example ` + id + `
+    asn: [64500]
+    country: ru
+    endpoints:
+      - udp: 192.0.2.` + n + `
+    access: ` + access + `
+    filtering: none
+    sources:
+      - url: https://example.test/` + id + `
+        kind: operator-doc
+        checked: 2026-12-01
+`
+}
+
+// fixture is a checkout: entries of every kind the build must take or leave, and measurements of them.
+func fixture(t *testing.T, ru string) string {
+	t.Helper()
+	root := t.TempDir()
+	write := func(path, s string) {
+		p := filepath.Join(root, path)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("data/as-kinds.yaml", "- asn: 64501\n  name: Example Hosting\n  kind: hosting\n")
+	write("data/project-vantages.yaml", "- label: proj-1\n  country: ru\n  kind: hosting\n  asn: 64500\n")
+	for _, cc := range lists.Countries {
+		if cc != "ru" && cc != "kz" {
+			write("countries/"+cc+"/resolvers.yaml", "country: "+cc+"\nupdated: 2026-12-05\nnotes: none yet\nresolvers: []\n")
+		}
+	}
+	write("countries/kz/resolvers.yaml", "country: kz\nupdated: 2026-12-05\nnotes: none yet\nalso: [global/g, ru/unmeasured, ru/pub]\nresolvers: []\n")
+	write("global/resolvers.yaml", "country: global\nupdated: 2026-12-05\nresolvers:"+`
+  - id: g
+    operator: Example Global
+    asn: [64510, 64509]
+    country: us
+    endpoints:
+      - udp: 203.0.113.53
+      - udp: 2001:db8::53
+      - udp: 203.0.113.54
+      - tcp: 203.0.113.53
+      - tls: dot.example.test
+        ip: 203.0.113.53
+      - tls: dot.example.test
+        ip: 2001:db8::53
+      - tls: 203.0.113.55
+      - https: https://doh.example.test/dns-query
+      - https: https://doh.example.test/dns-query
+        ip: 203.0.113.56
+    access: public
+    filtering: malware
+    sources:
+      - url: https://example.test/g
+        kind: operator-doc
+        checked: 2026-12-01
+`)
+	write("countries/ru/resolvers.yaml", "country: ru\nupdated: 2026-12-05\nresolvers:"+ru)
+	write("countries/ru/draft-scanned.yaml", `country: ru
+status: draft
+resolvers:
+  - id: d-198-51-100-1
+    address: "198.51.100.1"
+    asn: 64501
+    as_org: Example Hosting
+    kind: hosting
+    status: draft
+    source:
+      type: scanner
+      name: example
+      url: https://example.test/scan
+      seen: 2026-12-01
+`)
+	write("measurements/README.md", "results\n")
+
+	probe := func(list, id, n, outcome string) record.Result {
+		ep := "udp://192.0.2." + n + ":53"
+		if list == "ru-draft" {
+			ep = "udp://198.51.100.1:53"
+		}
+		yes := true
+		return record.Result{Type: "result", List: list, ID: id, Transport: "udp", Endpoint: ep, Check: "probe-small",
+			Status: "ok", Rcode: "NOERROR", Probe: outcome, EDNS: 1232, Case: &yes, TXTBytes: 43}
+	}
+	run := func(date, label, kind string, asn int, results ...record.Result) {
+		r := &record.Run{
+			Header: record.Header{Type: "run", Schema: 1, Tool: "nrcheck", ToolVersion: "0.1.0", Date: date,
+				Started: date + "T10:00Z", Vantage: record.Vantage{Country: "ru", Kind: kind, Label: label, ASN: asn},
+				Options: record.Options{Transports: []string{"udp"}, Liveness: "example.com", Zone: true, Probe: true,
+					ExitDetail: "none", GapMs: 1000, PerEndpoint: 12, IntervalS: 30, TimeoutMs: 5000}},
+			End: &record.End{Type: "end", Finished: date + "T10:10Z", Queries: len(results)},
+		}
+		for _, res := range results {
+			r.Results = append(r.Results, res)
+			r.Endpoints = append(r.Endpoints, record.EndpointEnd{Type: "endpoint", List: res.List, ID: res.ID,
+				Transport: res.Transport, Endpoint: res.Endpoint, Queries: 1})
+		}
+		var b bytes.Buffer
+		if err := record.Write(&b, r); err != nil {
+			t.Fatal(err)
+		}
+		write("measurements/ru/"+date+"-"+label+".jsonl", b.String())
+		write("measurements/ru/"+date+"-"+label+".md", record.Summary(r))
+	}
+	// the project's vantage point: one OK measurement is enough
+	run("2026-12-01", "proj-1", "hosting", 64500,
+		probe("ru", "pub", "1", "ok"), probe("ru", "cust", "2", "ok"), probe("ru", "unk", "3", "ok"),
+		probe("ru", "fails", "5", "unclear"), probe("ru-draft", "d-198-51-100-1", "", "ok"))
+	// outside vantage points: one is not enough, two in different ASes are
+	run("2026-12-02", "alice", "mobile", 64501, probe("ru", "outside-one", "6", "ok"), probe("ru", "outside-two", "7", "ok"))
+	write("measurements/ru/2026-12-03-bob.tunnel.yaml", `schema: 1
+date: 2026-12-03
+vantage: {country: ru, kind: wired, label: bob, asn: 64502}
+sessions:
+  - entry: ru/outside-two
+    endpoint: udp://192.0.2.7:53
+    engine: dnstt
+    ok: true
+    minutes: 10
+    rate_qps: 30
+  - entry: global/g
+    engine: slipstream
+    ok: true
+    minutes: 5
+    rate_qps: 20
+    throttled: true
+  - entry: global/g
+    engine: masterdns
+    ok: false
+    minutes: 5
+`)
+	write("measurements/kz/2026-12-04-carol.tunnel.yaml", `schema: 1
+date: 2026-12-04
+vantage: {country: kz, kind: mobile, label: carol, asn: 64503}
+sessions:
+  - entry: global/g
+    engine: dnstt
+    ok: true
+    minutes: 3
+`)
+	// the project's label from another AS is not the project's
+	write("measurements/ru/2026-12-05-proj-1.tunnel.yaml", `schema: 1
+date: 2026-12-05
+vantage: {country: ru, kind: mobile, label: proj-1, asn: 64999}
+sessions:
+  - entry: ru/spoof
+    engine: dnstt
+    ok: true
+    minutes: 3
+`)
+	return root
+}
+
+var allEntries = entry("pub", "public", "1") + entry("cust", "customers", "2") + entry("unk", "unknown", "3") +
+	entry("unmeasured", "public", "4") + entry("fails", "public", "5") + entry("outside-one", "public", "6") +
+	entry("outside-two", "public", "7") + entry("spoof", "public", "8")
+
+func TestBuildTakesAndLeaves(t *testing.T) {
+	b, err := Build(fixture(t, allEntries))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d Data
+	if err := json.Unmarshal(b, &d); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range d.Resolvers {
+		got = append(got, e.Country+"/"+e.ID)
+	}
+	// left out: the draft, customers and unknown access, no measurement, a failed probe, one outside vantage, a
+	// vantage that takes the project's label from another AS
+	if want := "global/g ru/outside-two ru/pub"; strings.Join(got, " ") != want {
+		t.Fatalf("entries %v, want %s", got, want)
+	}
+	if strings.Contains(string(b), "198.51.100.1") || strings.Contains(string(b), "d-198") {
+		t.Error("a draft is in the release")
+	}
+	if a := d.Also["kz"]; strings.Join(a, " ") != "global/g ru/pub" {
+		t.Errorf("also kz %v: only entries in the release", a)
+	}
+
+	g := d.Resolvers[0]
+	if len(g.Measurements) != 2 || g.Measurements[0].Date != "2026-12-04" || g.Measurements[0].Vantage.Country != "kz" {
+		t.Fatalf("global/g's measurements, newest first: %+v", g.Measurements)
+	}
+	bob := g.Measurements[1]
+	if !isTrue(bob.Slipstream) || bob.Masterdns == nil || *bob.Masterdns || bob.Dnstt != nil ||
+		bob.RateQPS != 20 || !isTrue(bob.Throttled) {
+		t.Errorf("bob's sessions through global/g: %+v", bob)
+	}
+	pub := d.Resolvers[2].Measurements[0]
+	if !pub.Vantage.Project || !isTrue(pub.ProbeSmall) || pub.ProbeLarge != nil || pub.EDNS != 1232 ||
+		!isTrue(pub.Case0x20) || !isTrue(pub.UDP) || pub.TCP != nil || pub.MaxAnswer != 43 {
+		t.Errorf("ru/pub's run: %+v", pub)
+	}
+	two := d.Resolvers[1].Measurements
+	if len(two) != 2 || two[0].Vantage.Project || two[0].RateQPS != 30 || two[0].Throttled == nil || *two[0].Throttled {
+		t.Errorf("ru/outside-two: %+v", two)
+	}
+	// a vantage's label and operator never reach a release
+	for _, s := range []string{"alice", "bob", "carol", "proj-1"} {
+		if strings.Contains(string(b), s) {
+			t.Errorf("the label %s is in the release", s)
+		}
+	}
+}
+
+func TestBuildIsDeterministic(t *testing.T) {
+	root := fixture(t, allEntries)
+	a, b := t.TempDir(), t.TempDir()
+	if err := Write(root, a, 1, 7, 1764892800); err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(root, b, 1, 7, 1764892800); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{DataName, ManifestName} {
+		x, _ := os.ReadFile(filepath.Join(a, name))
+		y, _ := os.ReadFile(filepath.Join(b, name))
+		if len(x) == 0 || !bytes.Equal(x, y) {
+			t.Errorf("%s differs between two builds", name)
+		}
+		checkCanonical(t, name, x)
+	}
+	data, _ := os.ReadFile(filepath.Join(a, DataName))
+	man, _ := os.ReadFile(filepath.Join(a, ManifestName))
+	sum := sha256.Sum256(data)
+	want := `{"built":1764892800,"epoch":1,"files":[{"name":"resolvers.json","sha256":"` + hex.EncodeToString(sum[:]) +
+		`","size":` + strings.TrimSpace(string(must(json.Marshal(len(data))))) + `}],"v":1,"version":7}`
+	if string(man) != want {
+		t.Errorf("manifest\n%s\nwant\n%s", man, want)
+	}
+}
+
+func must(b []byte, err error) []byte {
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+// checkCanonical: no whitespace, no final newline, every object's keys in bytewise order.
+func checkCanonical(t *testing.T, name string, b []byte) {
+	t.Helper()
+	var c bytes.Buffer
+	if err := json.Compact(&c, b); err != nil || !bytes.Equal(c.Bytes(), b) {
+		t.Errorf("%s: not compact", name)
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	type frame struct {
+		obj     bool
+		last    string
+		wantKey bool
+	}
+	var stack []frame
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			break
+		}
+		top := len(stack) - 1
+		switch v := tok.(type) {
+		case json.Delim:
+			if v == '{' || v == '[' {
+				if top >= 0 && stack[top].obj {
+					stack[top].wantKey = true
+				}
+				stack = append(stack, frame{obj: v == '{', wantKey: true})
+			} else {
+				stack = stack[:top]
+			}
+			continue
+		case string:
+			if top >= 0 && stack[top].obj && stack[top].wantKey {
+				if v <= stack[top].last {
+					t.Errorf("%s: key %q after %q", name, v, stack[top].last)
+				}
+				stack[top].last, stack[top].wantKey = v, false
+				continue
+			}
+		}
+		if top >= 0 && stack[top].obj {
+			stack[top].wantKey = true
+		}
+	}
+}
+
+func TestEmptyWithoutMeasurements(t *testing.T) {
+	root := fixture(t, allEntries)
+	os.RemoveAll(filepath.Join(root, "measurements"))
+	os.MkdirAll(filepath.Join(root, "measurements"), 0o755)
+	b, err := Build(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != `{"also":{},"resolvers":[],"v":1}` {
+		t.Errorf("no measurements: %s", b)
+	}
+}
+
+func TestBuildRefusesNameForUDP(t *testing.T) {
+	ru := strings.Replace(allEntries, "udp: 192.0.2.1\n", "udp: dns.example.test\n", 1)
+	if _, err := Build(fixture(t, ru)); err == nil || !strings.Contains(err.Error(), "not an IP address") {
+		t.Errorf("a udp endpoint by name: %v", err)
+	}
+	// and the conversion itself, whatever the lists let through
+	for _, e := range []lists.Endpoint{{UDP: "dns.example.test"}, {TCP: "dns.example.test:53"}} {
+		r := lists.Resolver{ID: "x", Access: "public", Endpoints: []lists.Endpoint{e}}
+		if _, err := Endpoints(r); err == nil || !strings.Contains(err.Error(), "IP literal only") {
+			t.Errorf("%+v: %v", e, err)
+		}
+	}
+}
+
+func TestEndpoints(t *testing.T) {
+	b, err := Build(fixture(t, allEntries))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d Data
+	json.Unmarshal(b, &d)
+	got, _ := json.Marshal(d.Resolvers[0].Endpoints)
+	want := `[` +
+		`{"host":"doh.example.test","transport":"doh","url":"https://doh.example.test/dns-query","v4":["203.0.113.56"],"v6":[]},` +
+		`{"port":853,"transport":"dot","v4":["203.0.113.55"],"v6":[]},` +
+		`{"host":"dot.example.test","port":853,"transport":"dot","v4":["203.0.113.53"],"v6":["2001:db8::53"]},` +
+		`{"port":53,"transport":"tcp","v4":["203.0.113.53"],"v6":[]},` +
+		`{"port":53,"transport":"udp","v4":["203.0.113.53","203.0.113.54"],"v6":["2001:db8::53"]}]`
+	if string(got) != want {
+		t.Errorf("endpoints\n%s\nwant\n%s", got, want)
+	}
+	if a := d.Resolvers[0].ASN; len(a) != 2 || a[0] != 64509 {
+		t.Errorf("asn %v: sorted", a)
+	}
+}
+
+func TestManifestBounds(t *testing.T) {
+	for _, tc := range []struct{ epoch, version, built int64 }{
+		{-1, 1, 1}, {1, 0, 1}, {1, 1, 0}, {1, MaxNumber + 1, 1}, {MaxNumber + 1, 1, 1},
+	} {
+		if _, err := MakeManifest([]byte("{}"), tc.epoch, tc.version, tc.built); err == nil {
+			t.Errorf("%+v taken", tc)
+		}
+	}
+}
+
+func TestCanonicalRefuses(t *testing.T) {
+	for _, s := range []string{"a\tb", "a b", "a\xffb"} {
+		if _, err := canonical(Entry{Operator: s}); err == nil {
+			t.Errorf("%q taken", s)
+		}
+	}
+}
+
+// The repository as it is builds.
+func TestRepository(t *testing.T) {
+	if _, err := Build("../.."); err != nil {
+		t.Fatal(err)
+	}
+}

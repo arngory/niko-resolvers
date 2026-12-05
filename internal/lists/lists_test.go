@@ -203,3 +203,23 @@ func TestRepositoryLists(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestProjectVantages(t *testing.T) {
+	for body, want := range map[string]string{
+		"- label: proj-1\n  country: ru\n  kind: hosting\n  asn: 64500\n":                         "",
+		"- label: proj-1\n  country: ru\n  kind: satellite\n  asn: 64500\n":                       "kind",
+		"- label: Proj 1\n  country: ru\n  kind: hosting\n  asn: 64500\n":                         "label",
+		"- label: proj-1\n  country: ru\n  kind: hosting\n":                                       "asn must be positive",
+		"- label: proj-1\n  country: ru\n  kind: hosting\n  asn: 64500\n  note: at 203.0.113.1\n": "no address",
+	} {
+		root := writeRepo(t, goodEntry, "")
+		os.WriteFile(filepath.Join(root, "data", "project-vantages.yaml"), []byte(body), 0o644)
+		r, err := Load(root)
+		switch {
+		case want == "" && (err != nil || r.Project["proj-1"].ASN != 64500):
+			t.Errorf("%q: %v", body, err)
+		case want != "" && (err == nil || !strings.Contains(err.Error(), want)):
+			t.Errorf("%q: err %v, want %q", body, err, want)
+		}
+	}
+}

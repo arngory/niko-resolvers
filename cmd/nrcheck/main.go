@@ -8,6 +8,7 @@
 //	nrcheck list -country ru [-include-draft]
 //	nrcheck summarize [-o file.md] run.jsonl
 //	nrcheck validate
+//	nrcheck build -o DIR -epoch E -version N -built UNIX
 package main
 
 import (
@@ -30,6 +31,7 @@ import (
 	"github.com/arngory/niko-resolvers/internal/dnsprobe"
 	"github.com/arngory/niko-resolvers/internal/lists"
 	"github.com/arngory/niko-resolvers/internal/record"
+	"github.com/arngory/niko-resolvers/internal/release"
 	"github.com/arngory/niko-resolvers/internal/validate"
 )
 
@@ -55,6 +57,8 @@ func main() {
 		err = cmdSummarize(os.Args[2:])
 	case "validate":
 		err = cmdValidate(os.Args[2:], os.Stdout)
+	case "build":
+		err = cmdBuild(os.Args[2:], os.Stdout)
 	case "version":
 		fmt.Println("nrcheck", version)
 	case "help", "-h", "-help", "--help":
@@ -75,6 +79,7 @@ func usage(w io.Writer) {
   nrcheck list -country CC [-include-draft]
   nrcheck summarize [-o FILE.md] RUN.jsonl
   nrcheck validate
+  nrcheck build -o DIR -epoch E -version N -built UNIX
   nrcheck version
 Run "nrcheck check -h" for the options of check. README.md has the rest.
 `)
@@ -472,5 +477,27 @@ func cmdValidate(args []string, w io.Writer) error {
 		return err
 	}
 	fmt.Fprintln(w, "ok")
+	return nil
+}
+
+// cmdBuild writes a release's resolvers.json and its unsigned manifest.json (docs/RELEASES.md). Every number is
+// given: nothing is read from the clock, so a build is the same from the same checkout.
+func cmdBuild(args []string, w io.Writer) error {
+	fs := flag.NewFlagSet("build", flag.ContinueOnError)
+	root := fs.String("root", ".", "the checkout of niko-resolvers")
+	out := fs.String("o", "", "the directory to write resolvers.json and manifest.json to")
+	epoch := fs.Int64("epoch", -1, "the release's epoch (0 for test vectors only)")
+	ver := fs.Int64("version", 0, "the release's version within its epoch, from 1")
+	built := fs.Int64("built", 0, "the build's time, unix seconds: the built commit's time (git show -s --format=%ct)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() > 0 || *out == "" || *epoch < 0 || *ver == 0 || *built == 0 {
+		return errors.New("build takes -o, -epoch, -version and -built, and no other arguments")
+	}
+	if err := release.Write(*root, *out, *epoch, *ver, *built); err != nil {
+		return err
+	}
+	fmt.Fprintf(w, "wrote %s and %s (unsigned) to %s\n", release.DataName, release.ManifestName, *out)
 	return nil
 }

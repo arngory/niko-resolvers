@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/arngory/niko-resolvers/internal/record"
 )
 
 // Countries are the countries the repository has lists for. A new country is a directory under countries/ and a
@@ -146,17 +148,31 @@ var (
 	hostnameRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
 )
 
+// ProjectVantage is a line of data/project-vantages.yaml: a vantage point the project itself runs. A measurement
+// from one counts alone towards a release (docs/RELEASES.md «Outside contributions»); one from anyone else needs a
+// second from another AS. The file is the owner's to change.
+type ProjectVantage struct {
+	Label   string `yaml:"label"`
+	Country string `yaml:"country"`
+	Kind    string `yaml:"kind"`
+	ASN     int    `yaml:"asn"`
+	Note    string `yaml:"note,omitempty"`
+}
+
 // Repo is everything the lists hold, read from a checkout's root.
 type Repo struct {
 	Root    string
 	Lists   map[string]*File      // by country, and "global"
 	Drafts  map[string]*DraftFile // by country
 	ASKinds map[int]ASKind
+	// Project are the project's own vantage points, by label
+	Project map[string]ProjectVantage
 }
 
 // Load reads the lists under root and checks them; the error lists every problem found.
 func Load(root string) (*Repo, error) {
-	r := &Repo{Root: root, Lists: map[string]*File{}, Drafts: map[string]*DraftFile{}, ASKinds: map[int]ASKind{}}
+	r := &Repo{Root: root, Lists: map[string]*File{}, Drafts: map[string]*DraftFile{}, ASKinds: map[int]ASKind{},
+		Project: map[string]ProjectVantage{}}
 	var errs []error
 	add := func(path string, err error) {
 		if err != nil {
@@ -171,6 +187,19 @@ func Load(root string) (*Repo, error) {
 	} else {
 		for _, err := range checkASKinds(kinds, r.ASKinds) {
 			add(kindsPath, err)
+		}
+	}
+
+	// the project's vantage points: none yet is an empty list; a checkout without the file has none
+	projPath := filepath.Join(root, "data", "project-vantages.yaml")
+	if _, err := os.Stat(projPath); err == nil {
+		var proj []ProjectVantage
+		if err := decode(projPath, &proj); err != nil {
+			add(projPath, err)
+		} else {
+			for _, err := range checkProject(proj, r.Project) {
+				add(projPath, err)
+			}
 		}
 	}
 
@@ -272,6 +301,33 @@ func checkASKinds(kinds []ASKind, out map[int]ASKind) []error {
 			errs = append(errs, fmt.Errorf("%s: entries go by AS number, ascending", at))
 		}
 		out[k.ASN] = k
+	}
+	return errs
+}
+
+func checkProject(proj []ProjectVantage, out map[string]ProjectVantage) []error {
+	var errs []error
+	for i, p := range proj {
+		at := fmt.Sprintf("entry %d (%s)", i+1, p.Label)
+		if !record.LabelRe.MatchString(p.Label) {
+			errs = append(errs, fmt.Errorf("%s: label must match %s", at, record.LabelRe))
+		}
+		if _, dup := out[p.Label]; dup {
+			errs = append(errs, fmt.Errorf("%s: listed twice", at))
+		}
+		if !ccRe.MatchString(p.Country) {
+			errs = append(errs, fmt.Errorf("%s: country must be two lower-case letters", at))
+		}
+		if !slices.Contains(record.VantageKinds, p.Kind) {
+			errs = append(errs, fmt.Errorf("%s: kind %q is not one of %v", at, p.Kind, record.VantageKinds))
+		}
+		if p.ASN <= 0 {
+			errs = append(errs, fmt.Errorf("%s: asn must be positive", at))
+		}
+		if containsAddr(p.Note) {
+			errs = append(errs, fmt.Errorf("%s: no address in the note", at))
+		}
+		out[p.Label] = p
 	}
 	return errs
 }
@@ -483,6 +539,12 @@ func checkAddr(a netip.Addr, access string) error {
 func IsPrivate(a netip.Addr) bool {
 	a = a.Unmap()
 	return a.IsPrivate() || netip.MustParsePrefix("100.64.0.0/10").Contains(a)
+}
+
+// SplitHostPort splits host[:port] (an IPv6 address in brackets when it has a port) as the lists write it, with
+// defPort when there is no port.
+func SplitHostPort(s string, defPort uint16) (string, uint16, error) {
+	return splitHostPort(s, defPort)
 }
 
 func splitHostPort(s string, defPort uint16) (string, uint16, error) {
