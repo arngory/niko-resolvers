@@ -231,25 +231,71 @@ func Write(root, dir string, epoch, version, built int64) ([]string, error) {
 }
 
 // Check refuses what a reader refuses in an endpoint (docs/RELEASES.md «Strict reading»), so that a build never
-// writes it: a udp or tcp endpoint with no address, a port outside 1..65535, a dot endpoint without a port, a doh
-// endpoint whose url is not https://.
+// writes it: a udp or tcp endpoint with no address, port or with a host or url; a port outside 1..65535; a dot
+// endpoint without a port or with a host that is neither an RFC 1123 name nor an IP literal; a doh endpoint whose
+// url is not a plain https:// URL; an address that is not a public IP literal (unspecified, loopback, link-local,
+// multicast, private), bootstrap addresses included.
 func (e Endpoint) Check() error {
+	fail := func(format string, args ...any) error {
+		return fmt.Errorf("%s endpoint: %s", e.Transport, fmt.Sprintf(format, args...))
+	}
+	if e.Port < 0 || e.Port > 65535 {
+		return fail("port %d outside 1..65535", e.Port)
+	}
 	switch e.Transport {
 	case "udp", "tcp":
 		if len(e.V4)+len(e.V6) == 0 {
-			return fmt.Errorf("%s endpoint with no address", e.Transport)
+			return fail("no address")
+		}
+		if e.Port == 0 {
+			return fail("no port")
+		}
+		if e.Host != "" || e.URL != "" {
+			return fail("a host or url")
 		}
 	case "dot":
 		if e.Port == 0 {
-			return errors.New("dot endpoint without a port")
+			return fail("no port")
+		}
+		if a, err := netip.ParseAddr(e.Host); err == nil {
+			if err := lists.CheckPublic(a); err != nil {
+				return fail("host: %v", err)
+			}
+		} else if e.Host != "" && !lists.IsHostname(e.Host) {
+			return fail("host %q is neither an RFC 1123 name nor an IP literal", e.Host)
+		}
+		if e.URL != "" {
+			return fail("a url")
 		}
 	case "doh":
-		if !strings.HasPrefix(e.URL, "https://") {
-			return errors.New("doh endpoint whose url is not https://")
+		host, _, err := lists.ParseDoHURL(e.URL)
+		if err != nil {
+			return fail("url: %v", err)
+		}
+		if a, err := netip.ParseAddr(host); err == nil {
+			if e.Host != "" {
+				return fail("host with a url that holds an address")
+			}
+			if err := lists.CheckPublic(a); err != nil {
+				return fail("url: %v", err)
+			}
+		} else if e.Host != host {
+			return fail("host %q is not the url's", e.Host)
 		}
 	}
-	if e.Port < 0 || e.Port > 65535 {
-		return fmt.Errorf("%s endpoint: port %d outside 1..65535", e.Transport, e.Port)
+	for _, s := range e.V4 {
+		if a, err := netip.ParseAddr(s); err != nil || !a.Is4() || a.String() != s {
+			return fail("%q is not an IPv4 literal", s)
+		} else if err := lists.CheckPublic(a); err != nil {
+			return fail("%v", err)
+		}
+	}
+	for _, s := range e.V6 {
+		if a, err := netip.ParseAddr(s); err != nil || !a.Is6() || a.Is4In6() || a.Zone() != "" || a.String() != s {
+			return fail("%q is not an IPv6 literal", s)
+		} else if err := lists.CheckPublic(a); err != nil {
+			return fail("%v", err)
+		}
 	}
 	return nil
 }
@@ -307,7 +353,7 @@ func Endpoints(r lists.Resolver) ([]Endpoint, error) {
 			a := get(key{"dot", host, fmt.Sprint(port)}, Endpoint{Transport: "dot", Host: host, Port: int(port)})
 			a.addrs = append(a.addrs, ip...)
 		case e.HTTPS != "":
-			host, _, err := lists.SplitHostPort(strings.SplitN(strings.TrimPrefix(e.HTTPS, "https://"), "/", 2)[0], 443)
+			host, _, err := lists.ParseDoHURL(e.HTTPS)
 			if err != nil {
 				return nil, fmt.Errorf("endpoint %d: %w", i+1, err)
 			}

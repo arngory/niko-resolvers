@@ -2,7 +2,7 @@
 
 Status: **draft**. The design was agreed between the server lead and the Niko client on 2026-12-05; every decision
 below is of that day unless it says otherwise. Nothing is released yet: the key of epoch 1 exists (§3.5), and the
-release workflow comes after this document.
+release workflow is §8.2's.
 
 A release is the curated lists of this repository built into one file, `resolvers.json`, that Niko can trust: signed,
 versioned and immutable. Niko uses it in place of its hardcoded per-country map of resolvers for DNS tunnels (dnstt,
@@ -49,12 +49,13 @@ As rules-v1 §2.6, with the prefix `r`:
 - **Protocol v2 first:** `POST https://github.com/arngory/niko-resolvers/git-upload-pack` with
   `Git-Protocol: version=2` and `Content-Type: application/x-git-upload-pack-request`; the body is `command=ls-refs`,
   `0001`, `peel`, one `ref-prefix refs/tags/r<E>.` for each epoch the reader takes (§3.3), `0000`.
-- **Protocol v0 as the fallback**, `GET …/info/refs?service=git-upload-pack`, when v2 fails (another status or
-  `Content-Type`, an answer that does not parse); not after a `403` or `429` from v2 in the same check. v0 lists every
-  ref of the repository, `refs/pull/<N>/head` included, so it is read as a stream and never held whole.
+- **Protocol v0 as the fallback**, `GET …/info/refs?service=git-upload-pack`, when v2 fails: another status or
+  `Content-Type`, an answer that does not parse, **or one cut off before its final flush**. No fallback after a `403`
+  or `429` from v2 in the same check, nor when the v2 answer went over 64 MiB (below). v0 lists every ref of the
+  repository, `refs/pull/<N>/head` included, so it is read as a stream and never held whole.
 - **Caps, the same for both:**
-  - an answer of at most **64 MiB**; longer, or cut off before its final flush, and the check did not complete. Refs
-    outside `refs/tags/r<E>.` cost only their bytes;
+  - an answer of at most **64 MiB**; longer, and the check did not complete (v2: with no fallback to v0); a v0 answer
+    cut off before its final flush does not complete it either. Refs outside `refs/tags/r<E>.` cost only their bytes;
   - of the canonical tags above the held version, the **4096** with the highest `N` are kept; the rest are only
     counted, as one alarm line (`<n> version tags below the 4096 highest not looked at`);
   - false names: the first **8** as alarm lines, the rest as **one** line;
@@ -101,6 +102,16 @@ The rules of rules-v1 §3 («Строгое чтение JSON») and FORMAT §4,
   `[a-z0-9][a-z0-9-]{0,62}`; `country` neither `[a-z]{2}` nor `global`; two entries with one `country` and `id`;
 - an endpoint without `transport`, `v4` or `v6`; an element of `v4` that is not an IPv4 literal, or of `v6` not an
   IPv6 literal (no zone, no IPv4-mapped form); a `udp` or `tcp` endpoint without `port`, or with a `host` or `url`;
+  a `udp` or `tcp` endpoint with no address (`v4` and `v6` both empty); a `port` outside 1..65535; a `dot` endpoint
+  without a `port`; a `doh` endpoint whose `url` is not `https://`, or not the plain form of the next list;
+- **addresses that are not public:** any address of an endpoint (`v4`, `v6`: `udp`, `tcp`, and the bootstrap
+  addresses of `dot` and `doh`) that is unspecified, loopback, link-local, multicast or private (RFC 1918, ULA
+  `fc00::/7`, CGNAT `100.64.0.0/10`). The documentation ranges (`192.0.2.0/24`, `198.51.100.0/24`,
+  `203.0.113.0/24`, `2001:db8::/32`) stay allowed, for test vectors;
+- **hosts and URLs:** a `dot` `host` that is neither an RFC 1123 name nor an IP literal; a `doh` `url` that is not
+  `https://` + a host (a name, an IPv4 address or a bracketed IPv6 address) + a port of 1..65535 if one is given + a
+  path of plain characters, that is with userinfo, a query, a fragment or anything else (`https://x/y@z?` is such: a
+  reader's URL parser could take another host from it), or whose host or port `net/url` reads differently;
 - a measurement without `date` (`YYYY-MM-DD`) or `vantage`, or a `vantage` without `country` or `kind`; `rate_qps`
   without `throttled` or the reverse.
 
@@ -484,8 +495,37 @@ Two ways to keep the key; the choice is the owner's:
    gives the `.minisig` to a second job of the run, in `resolvers-release`, which rebuilds, verifies the signature,
    commits it and tags.
 
-Not in this repository yet: the key of epoch 1 and the environment `resolvers-release` exist (2026-12-05); the
-workflow comes once the owner has chosen where the key lives.
+The workflow is `.github/workflows/release.yml`, and it keeps the key as way 1 (in the environment). Way 2 is not
+built; moving to it is a change of that file.
+
+**How the owner runs a release:**
+
+1. Actions, **Release**, **Run workflow**, on `main` (the only branch it runs from; a run of another is skipped).
+   **`force`** is off: tick it only to release lists that are byte-identical to the last release's.
+2. The run waits for the owner's approval of the job in `resolvers-release`: review, **Approve and deploy**. The
+   run's author cannot approve it.
+3. The job then, in `.github/scripts/release.sh`, one step each:
+   - **build:** the next version `N` (one above the highest `r1.*` tag, or 1); `nrcheck build -epoch 1 -version N
+     -built <the commit's time>`; it refuses an empty release (no resolver) and, without `force`, one whose
+     `resolvers.json` is byte-identical to the last release's;
+   - **sign:** `manifest.json` with minisign, the prehashed `ED` form, trusted comment `niko-resolvers manifest
+     r1.N`, from the two secrets, which only this step sees; it refuses a key that is not `keys/resolvers.pub`'s;
+   - **publish:** checks the signature against `keys/resolvers.pub`, makes the release commit (§1) as
+     `github-actions[bot]` on a detached HEAD, pushes only the annotated tag `r1.N`, and reads it back: the tag
+     peels to that commit, no branch holds it, the signature of the tag's own `manifest.json` verifies.
+4. The epoch (1) is fixed in `release.yml`: changing it is a code change, with a new key (§3.3).
+
+Choices where this section was open: the tag is pushed with `RESOLVERS_TAG_TOKEN` of the environment if there is one
+(the bypass actor of §8.3, as the text above wants), and with the run's `GITHUB_TOKEN` (`contents: write`, for this
+job alone) if not, which works until the ruleset «who creates release tags» is on. The key's password and key are
+secrets of the environment, as in way 1; the job fails with a message naming the secret when the key is missing.
+
+**The dry run.** `checks.yml`, job «Release dry run», runs the same three steps on every pull request and push to
+`main` with a key of epoch 0 made in the job and a bare repository in a temporary directory as the remote
+(`.github/scripts/release-dry-run.sh`). It releases twice (`r0.1`, then `r0.2` with `force`) and checks: the same
+lists are refused without `force`; the release commit is the built commit plus the four files and nothing else; the
+tag is annotated and no branch exists; a key that is not the pinned one, a missing key and an empty release sign
+nothing. It has no secret and cannot reach the real repository's tags.
 
 ### 8.3. Rulesets for the tags
 
@@ -505,7 +545,9 @@ To remove a false tag (§1), the owner switches the first ruleset off for the de
 `DIR/resolvers.json` and an unsigned `DIR/manifest.json`. It reads no clock: `built` is given (the built commit's time,
 `git show -s --format=%ct`), and the data holds no time, so the same checkout and numbers give the same bytes. `go
 test ./internal/release` checks that two builds are byte-identical and canonical, which entries are left out, and
-that a `udp` or `tcp` endpoint by name is refused.
+that a `udp` or `tcp` endpoint by name is refused. The build also never writes an endpoint §2.2 lists as refused (no
+address, a port outside 1..65535, `dot` without a port, `doh` not over a plain `https://` URL, a non-public address);
+`Endpoint.Check` stops it, and `nrcheck validate` refuses the same in the YAML.
 
 CI (`checks.yml`, «Go and lists») runs the build twice on every pull request and push to `main`, with epoch 0, version
 1 and the commit's time, and compares the bytes. Nothing it builds is signed or kept.

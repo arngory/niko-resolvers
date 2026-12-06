@@ -372,6 +372,24 @@ func TestEndpointCheck(t *testing.T) {
 		"dot without port":    {Transport: "dot", Host: "dot.example.test", V4: []string{}, V6: []string{}},
 		"doh over http":       {Transport: "doh", URL: "http://doh.example.test/dns-query", V4: []string{}, V6: []string{}},
 		"doh without url":     {Transport: "doh", V4: []string{}, V6: []string{}},
+		"doh userinfo":        {Transport: "doh", Host: "doh.example.test", URL: "https://x/y@z?", V4: []string{}, V6: []string{}},
+		"doh other host":      {Transport: "doh", Host: "other.example.test", URL: "https://doh.example.test/dns-query", V4: []string{}, V6: []string{}},
+		"doh address, host":   {Transport: "doh", Host: "203.0.113.1", URL: "https://203.0.113.1/dns-query", V4: []string{}, V6: []string{}},
+		"doh private url":     {Transport: "doh", URL: "https://10.0.0.1/dns-query", V4: []string{}, V6: []string{}},
+		"dot bad host":        {Transport: "dot", Host: "dot_x.example.test", Port: 853, V4: []string{}, V6: []string{}},
+		"dot private host":    {Transport: "dot", Host: "192.168.0.1", Port: 853, V4: []string{}, V6: []string{}},
+		"udp with host":       {Transport: "udp", Host: "x.example.test", Port: 53, V4: []string{"192.0.2.1"}, V6: []string{}},
+		"udp without port":    {Transport: "udp", V4: []string{"192.0.2.1"}, V6: []string{}},
+		"unspecified":         {Transport: "udp", Port: 53, V4: []string{"0.0.0.0"}, V6: []string{}},
+		"loopback":            {Transport: "udp", Port: 53, V4: []string{"127.0.0.1"}, V6: []string{}},
+		"link-local v6":       {Transport: "tcp", Port: 53, V4: []string{}, V6: []string{"fe80::1"}},
+		"multicast":           {Transport: "udp", Port: 53, V4: []string{"224.0.0.251"}, V6: []string{}},
+		"RFC 1918":            {Transport: "udp", Port: 53, V4: []string{"172.16.0.1"}, V6: []string{}},
+		"ULA":                 {Transport: "udp", Port: 53, V4: []string{}, V6: []string{"fd12::1"}},
+		"CGNAT":               {Transport: "udp", Port: 53, V4: []string{"100.127.0.1"}, V6: []string{}},
+		"bootstrap, private":  {Transport: "dot", Host: "dot.example.test", Port: 853, V4: []string{"10.1.1.1"}, V6: []string{}},
+		"v4 in v6":            {Transport: "udp", Port: 53, V4: []string{}, V6: []string{"::ffff:192.0.2.1"}},
+		"v6 in v4":            {Transport: "udp", Port: 53, V4: []string{"2001:db8::1"}, V6: []string{}},
 	} {
 		if err := e.Check(); err == nil {
 			t.Errorf("%s: not refused", name)
@@ -384,9 +402,42 @@ func TestEndpointCheck(t *testing.T) {
 			t.Errorf("%+v: not refused", e)
 		}
 	}
-	good := Endpoint{Transport: "dot", Port: 853, V4: []string{}, V6: []string{}}
-	if err := good.Check(); err != nil {
-		t.Errorf("a dot endpoint by name, no bootstrap: %v", err)
+	// the documentation ranges stay allowed, for test vectors
+	for _, good := range []Endpoint{
+		{Transport: "dot", Port: 853, V4: []string{}, V6: []string{}},
+		{Transport: "dot", Host: "dot.example.test", Port: 853, V4: []string{"198.51.100.1"}, V6: []string{"2001:db8::53"}},
+		{Transport: "udp", Port: 53, V4: []string{"192.0.2.1", "203.0.113.9"}, V6: []string{}},
+		{Transport: "doh", URL: "https://[2001:db8::1]:8443/dns-query", V4: []string{}, V6: []string{}},
+		{Transport: "doh", Host: "doh.example.test", URL: "https://doh.example.test/dns-query", V4: []string{"203.0.113.1"}, V6: []string{}},
+	} {
+		if err := good.Check(); err != nil {
+			t.Errorf("%+v: %v", good, err)
+		}
+	}
+}
+
+// the curated lists never hold what a reader refuses: validate and build both stop at it
+func TestBuildRefusesNonPublicAddressesAndOddURLs(t *testing.T) {
+	for from, to := range map[string]string{
+		"udp: 203.0.113.54\n":                                           "udp: 100.64.0.1\n",
+		"        ip: 203.0.113.56\n":                                    "        ip: 10.0.0.1\n",
+		"      - tls: 203.0.113.55\n":                                   "      - tls: 224.0.0.1\n",
+		"      - https: https://doh.example.test/dns-query\n":           "      - https: https://x/y@z?\n",
+		"      - https: https://doh.example.test/dns-query\n        ip": "      - https: https://127.0.0.1/dns-query\n        ip",
+	} {
+		root := fixture(t, allEntries)
+		path := filepath.Join(root, "global", "resolvers.yaml")
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), from) {
+			t.Fatalf("%q is not in the fixture", from)
+		}
+		os.WriteFile(path, []byte(strings.Replace(string(b), from, to, 1)), 0o644)
+		if _, _, err := Build(root); err == nil {
+			t.Errorf("%q: built", to)
+		}
 	}
 }
 

@@ -114,6 +114,18 @@ func TestBadEntries(t *testing.T) {
 		{"host name for udp", "udp: 192.0.2.53", "udp: dns.example.test", "not an IP address"},
 		{"loopback", "udp: 192.0.2.53", "udp: 127.0.0.1", "not a resolver's address"},
 		{"private, public access", "udp: 192.0.2.53", "udp: 10.1.2.3", "private"},
+		{"CGNAT", "udp: 192.0.2.53", "udp: 100.64.0.1", "private"},
+		{"ULA", "udp: 192.0.2.53", "udp: \"[fd00::1]:53\"", "private"},
+		{"link-local", "udp: 192.0.2.53", "udp: 169.254.1.1", "not a resolver's address"},
+		{"multicast", "udp: 192.0.2.53", "udp: 224.0.0.1", "not a resolver's address"},
+		{"unspecified", "udp: 192.0.2.53", "udp: 0.0.0.0", "not a resolver's address"},
+		{"private DoT bootstrap", "ip: 192.0.2.54", "ip: 192.168.1.1", "private"},
+		{"private DoH address", "https: https://doh.example.test/dns-query", "https: https://10.0.0.1/dns-query", "private"},
+		{"loopback DoH address", "https: https://doh.example.test/dns-query", "https: https://127.0.0.1/dns-query", "not a resolver's address"},
+		{"DoH userinfo", "https: https://doh.example.test/dns-query", "https: https://user@doh.example.test/dns-query", "https://host"},
+		{"DoH query", "https: https://doh.example.test/dns-query", "https: https://x/y@z?", "https://host"},
+		{"DoH port 0", "https: https://doh.example.test/dns-query", "https: https://doh.example.test:0/dns-query", "https://host"},
+		{"DoH port over 65535", "https: https://doh.example.test/dns-query", "https: https://doh.example.test:65536/dns-query", "port"},
 		{"two transports", "      - udp: 192.0.2.53", "      - udp: 192.0.2.53\n        tcp: 192.0.2.53", "exactly one"},
 		{"http DoH", "https: https://doh.example.test/dns-query", "https: http://doh.example.test/dns-query", "https://"},
 		{"sni with a name", "        ip: 192.0.2.54", "        ip: 192.0.2.54\n        sni: other.example.test", "sni is for tls given as an address"},
@@ -223,6 +235,48 @@ func TestVantages(t *testing.T) {
 			t.Errorf("%q: %v", body, err)
 		case want != "" && (err == nil || !strings.Contains(err.Error(), want)):
 			t.Errorf("%q: err %v, want %q", body, err, want)
+		}
+	}
+}
+
+func TestParseDoHURL(t *testing.T) {
+	for _, tc := range []struct {
+		url, host string
+		port      int
+	}{
+		{"https://dns.example.test/dns-query", "dns.example.test", 0},
+		{"https://dns.example.test", "dns.example.test", 0},
+		{"https://dns.example.test:8443/dns-query", "dns.example.test", 8443},
+		{"https://203.0.113.1/dns-query", "203.0.113.1", 0},
+		{"https://[2001:db8::1]:65535/a/b", "2001:db8::1", 65535},
+	} {
+		host, port, err := ParseDoHURL(tc.url)
+		if err != nil || host != tc.host || port != tc.port {
+			t.Errorf("%s: %q %d %v", tc.url, host, port, err)
+		}
+	}
+	for _, u := range []string{
+		"http://dns.example.test/", "https://", "https:///x", "https://x/y@z?", "https://u:p@dns.example.test/",
+		"https://dns.example.test/#f", "https://dns.example.test/?dns=x", "https://dns.example.test:/x",
+		"https://dns.example.test:0/", "https://dns.example.test:65536/", "https://dns.example.test:08/",
+		"https://dns.example.test\\@evil.test/", "https://dns_example.test/", "https://-a.example.test/",
+		"https://1.2.3.256/", "https://[::ffff:192.0.2.1]/", "https://[2001:db8::1%25eth0]/", "https://::1/",
+		"https://dns.example.test/a b", "HTTPS://dns.example.test/", " https://dns.example.test/",
+	} {
+		if _, _, err := ParseDoHURL(u); err == nil {
+			t.Errorf("%q: not refused", u)
+		}
+	}
+}
+
+func TestIsHostname(t *testing.T) {
+	for s, want := range map[string]bool{
+		"dns.example.test": true, "localhost": true, "a-b.c1": true, "xn--e1afmkfd.test": true,
+		"": false, "-a.test": false, "a-.test": false, "a_b.test": false, "1.2.3.4": false, "a..b": false,
+		strings.Repeat("a", 64) + ".test": false, strings.Repeat("a.", 127) + "a": false,
+	} {
+		if IsHostname(s) != want {
+			t.Errorf("%q: %v", s, !want)
 		}
 	}
 }
