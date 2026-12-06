@@ -80,11 +80,15 @@ are drafts because:
 
 Every address is classified by what is known **of that address**, never by its AS. The owner's rules (2026-12-06):
 
-- An address is `cpe` **only with concrete evidence that it is a natural person's subscriber line**: not the
-  provider's router, not its DNS servers, not its infrastructure at all.
+- An address is `cpe` **only with concrete evidence that it is one natural person's subscriber line**: not the
+  provider's router, not its DNS servers, not its infrastructure at all. `cpe` is never listed, not even as a draft,
+  and nothing in the drafts reaches it today: that needs proof of a person, which a registry's pool marker is not.
 - Legal entities and individual entrepreneurs (ИП) are not natural persons: an address assigned to a company or an
   ИП is not `cpe`.
-- **No evidence means not `cpe`**: the class is `unknown`.
+- Evidence that shows a subscriber line or pool, but not who the subscriber is, makes the class `subscriber` (the
+  owner's decision of 2026-12-06: such addresses go into the drafts for now). It does not say the address is a
+  person's, a router or a server: a pool marker sits on company mail servers and static business pools too.
+- **No evidence means `unknown`**, not `cpe` and not `subscriber`.
 - A provider's own resolvers come first for users, then the general options for the country (the `tier` of
   [docs/RELEASES.md](docs/RELEASES.md) §2.4).
 
@@ -94,8 +98,9 @@ Every address is classified by what is known **of that address**, never by its A
 | `isp-infra` | the provider's own network: routers, backbone, servers (a PTR such as `gw`, `core`, `border`) | yes |
 | `business` | assigned to a legal entity or an individual entrepreneur (an inetnum with a company in `descr`, a `b2b` or `business` pool) | yes |
 | `hosting` | a data centre, cloud or VPS | yes |
+| `subscriber` | the evidence shows a subscriber line or pool, not who the subscriber is: a pool marker in the registry block (`pppoe`, `dsl`, `dhcp`, `dynamic`, `broadband`, `ftth`, `fttb`, `abon`...), a subscriber-style PTR, or an inetnum assigned to a private person | yes |
 | `unknown` | no evidence either way | yes |
-| `cpe` | a natural person's subscriber line, with evidence: a PTR from a dynamic or broadband subscriber pool (`pppoe`, `dsl`, `dhcp`, `dynamic`, `broadband`, `ftth`, `fttb`, `abon`...), or an inetnum assigned to a private person | **never**: counted, not listed |
+| `cpe` | one natural person's subscriber line, proven; reserved, no address has it | **never**: the validator refuses it in a draft |
 
 Every address but `unknown` carries `evidence`, a list of `{source, field, value, date}`: `source` is `ripe-db` (an
 inetnum read through RIPEstat), `apnic-rdap`, `ipinfo` (the PTR), `peeringdb` or `as-kinds`; `value` is the
@@ -105,13 +110,13 @@ entrepreneur, every `descr` line and the netname of that record are dropped and 
 `registry: assigned to a private person` (or `... to an individual entrepreneur`). A PTR that looks like it names a
 person is written `ptr: names a person (redacted)`. A PTR is quoted only when it is what decides.
 
-`nrcheck validate` refuses a draft with a class that is not one of the above, with `cpe`, with no evidence (but
+`nrcheck validate` refuses a draft with a class that is not one of those listed as in a draft file, with `cpe`, with no evidence (but
 `unknown`), with an unknown source or a bad date; with a person's name in an evidence value, in `as_org` or in
 `notes` (a first name, a Russian patronymic, a possessive such as `Petrov's`, an entrepreneur's marker such as `IE`, `PE`,
 `FOP`, `ИП` in a netname or descr, a surname-like label in a PTR); with an `as_org` other than the placeholder for an AS
 marked `person: true`; and, failing closed, a listed draft whose evidence shows a **subscriber pool**: `pppoe`,
 `dsl`/`adsl`/`xdsl`, `dhcp`, `dynamic`, `broadband`, `ftth`/`fttb`, `abon...`/`абонент...`, `home users`, `private
-person`. Such an address is `cpe`. The exceptions are a class backed by a stronger, named fact: an `isp-resolver` or
+person`, unless its class is `subscriber`. The exceptions are a class backed by a stronger, named fact: an `isp-resolver` or
 `isp-infra` with a PTR, and a `business` whose evidence says `legal`, `business`, `b2b` or `corporate`. A first name
 beside a legal form (`LTD Darya`) is a company. The words and patterns are in `internal/lists/rules.yaml`, which
 `scripts/classify.py` reads too; `scripts/test_classify.py` checks that the two agree.
@@ -139,23 +144,29 @@ The drafts today come from [trickest/resolvers](https://github.com/trickest/reso
 (2026-10-16): its addresses in the five countries by DB-IP IP to Country Lite (2026-11-01), classified on
 2026-12-06. What came of them:
 
-| Country | In the list | isp-resolver | isp-infra | business | hosting | unknown | Listed (drafts) | cpe (not listed) | State bodies (not listed) | Already curated |
+| Country | In the list | isp-resolver | isp-infra | business | hosting | subscriber | unknown | Listed (drafts) | State bodies (not listed) | Already curated |
 |---|---|---|---|---|---|---|---|---|---|---|
-| ru | 984 | 8 | 3 | 177 | 42 | 550 | 780 | 190 | 8 | 6 |
-| cn | 91 | 2 | 0 | 0 | 86 | 0 | 88 | 0 | 0 | 3 |
-| kz | 15 | 0 | 0 | 1 | 1 | 13 | 15 | 0 | 0 | 0 |
-| kg | 14 | 0 | 0 | 0 | 0 | 6 | 6 | 8 | 0 | 0 |
-| uz | 14 | 0 | 0 | 2 | 0 | 11 | 13 | 1 | 0 | 0 |
+| ru | 984 | 8 | 3 | 177 | 42 | 190 | 550 | 970 | 8 | 6 |
+| cn | 91 | 2 | 0 | 0 | 86 | 0 | 0 | 88 | 0 | 3 |
+| kz | 15 | 0 | 0 | 1 | 1 | 0 | 13 | 15 | 0 | 0 |
+| kg | 14 | 0 | 0 | 0 | 0 | 8 | 6 | 14 | 0 | 0 |
+| uz | 14 | 0 | 0 | 2 | 0 | 1 | 11 | 14 | 0 | 0 |
+
+Earlier these 199 `subscriber` addresses were left out as `cpe`; the owner decided that for now they are listed, each with its evidence and nothing else known about the subscriber. Of the 199, 129 have only a
+pool marker on the registry block (81 of them no PTR), 53 a subscriber-style PTR, and 17 a registry record assigned
+to a private person (some are /23 PI blocks, which look like a small ISP, not a subscriber line). A draft never
+reaches a release without measurements and review, so none of this is used before that.
 
 Before 2026-12-06 the drafts kept 113 addresses in Russia, 87 in China, 2 in Kazakhstan and none in Kyrgyzstan or Uzbekistan: whole access ASes were dropped as `residential-or-cpe` (857, 1, 13, 14 and 14 addresses).
 
 The state bodies left out in Russia are universities, research and medical institutes and city administrations under
-state or municipal ownership; NSDI's own addresses are curated. A `cpe` count is the number of addresses with
-evidence of a subscriber line, not of open resolvers on subscribers' routers in general. Of China's drafts, 85 are other
+state or municipal ownership; NSDI's own addresses are curated. A `subscriber` count is the number of addresses with
+evidence of a subscriber line or pool, not of open resolvers on subscribers' routers in general. Of China's drafts, 85 are other
 addresses in 223.5.5.0/24 and 223.6.6.0/24, the networks of AliDNS's 223.5.5.5 and 223.6.6.6. Most `unknown` addresses sit
 in a provider's address block whose registry entry names only the provider: no evidence of a subscriber line, so they
 stay listed. An address whose evidence shows a subscriber pool by any of the indicators below, and has no stronger fact
-behind another class, is `cpe` and is not listed.
+behind another class, is `subscriber`. When a draft is promoted (docs/RELEASES.md §7), a `subscriber` address is not a
+candidate until a maintainer has looked at it.
 
 ## nrcheck
 

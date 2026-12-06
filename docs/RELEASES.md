@@ -327,7 +327,8 @@ All but `vantage` and `date` are absent when the files say nothing of them.
 An entry is in a release when all of these hold:
 
 - it is in a curated list (`countries/<cc>/resolvers.yaml` or `global/resolvers.yaml`); **never a draft**
-  (`draft-scanned.yaml`), and never an address given with `-addr`;
+  (`draft-scanned.yaml`), and never an address given with `-addr`; a draft's class `subscriber` (the evidence shows
+  a subscriber line or pool, not who the subscriber is) is one more reason not to promote it unseen;
 - `access: public`;
 - **only the endpoints a counting measurement names with an OK result are published**, and in a merged endpoint (§2.4)
   only the addresses of those; an endpoint added to the curated YAML later is left out of a release until a
@@ -486,6 +487,8 @@ Niko's three engines take resolvers differently (checked in Niko's code, 2026-12
 - Ranking uses the measurements' vantage `kind` (a `mobile` summary from the same country weighs most for a mobile
   network) and the rate (a higher throttling point, or "not reached" at a higher rate, ranks higher). Entries of
   `family` and `rewrites` are excluded (§2.5).
+- When a draft is promoted to a curated list, an address of class `subscriber` is not a candidate until a maintainer
+  has looked at it: a pool marker alone does not say whose line it is, or whether it is a router.
 - Whatever the list says, dnsprobe-v1 decides per network whether a resolver carries the tunnel.
 
 ## 8. Delivery and who tags

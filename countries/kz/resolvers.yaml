@@ -22,5 +22,5 @@ excluded:
     reason: found by a scanner, and wirewiki's terms forbid scraping its pages; most are in access networks
   - name: resolvers of AO "State Technical Service" (AS207966)
     reason: run by a state body; left out even of the drafts (none of them is in trickest/resolvers either)
-  - name: open resolvers of trickest/resolvers with evidence of a natural person's subscriber line
-    reason: none; the 15 of trickest/resolvers are in draft-scanned.yaml
+  - name: open resolvers of trickest/resolvers that are a proven natural person's subscriber line (class cpe)
+    reason: none proven; the 15 of trickest/resolvers are in draft-scanned.yaml

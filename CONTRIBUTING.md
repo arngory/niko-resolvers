@@ -82,12 +82,14 @@ second line.
 
 - только если условия списка сканера разрешают копирование (условия wirewiki — не разрешают);
 - источник — `type: scanner`, имя и URL списка, день, когда адрес в нём был виден;
-- у каждого адреса `class` — `isp-resolver`, `isp-infra`, `business`, `hosting` или `unknown` — и `evidence`:
+- у каждого адреса `class` — `isp-resolver`, `isp-infra`, `business`, `hosting`, `subscriber` или `unknown` — и `evidence`:
   список `{source, field, value, date}` из открытых реестров (RIPE DB, APNIC, PTR по ipinfo, PeeringDB), текст
   реестра — как он есть. Без свидетельства класс — `unknown`;
-- **`cpe` не перечисляется никогда**: линия абонента — физического лица — только со свидетельством (PTR из пула
-  `pppoe`/`dsl`/`dhcp`/`dynamic`/`broadband`/..., inetnum частного лица). Юридическое лицо и ИП — не физическое лицо
-  (`business`); нет свидетельства — не `cpe`. Имя человека не пишется никогда: `registry: assigned to a private person`;
+- **`cpe` не перечисляется никогда**: линия одного физического лица, доказанная; валидатор отвергает его в черновике.
+  Свидетельство пула или линии абонента (PTR из пула `pppoe`/`dsl`/`dhcp`/`dynamic`/`broadband`/..., inetnum частного
+  лица), но не чья она, — класс `subscriber`, он перечисляется; черновик с таким свидетельством и другим классом
+  (кроме `isp-resolver`/`isp-infra` с PTR и `business` с `legal`/`business`/`b2b`/`corporate`) отвергается. Юридическое
+  лицо и ИП — не физическое лицо (`business`); нет свидетельства — `unknown`. Имя человека не пишется никогда: `registry: assigned to a private person`;
 - вид AS в `data/as-kinds.yaml` — только подсказка и адрес не отбрасывает; AS, которой там нет, не помеха;
 - **никогда** — адреса государственных органов (`state: true`).
 

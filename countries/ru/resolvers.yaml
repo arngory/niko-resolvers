@@ -271,10 +271,10 @@ excluded:
   - name: Beeline and Rostelecom addresses from blogs and third-party lists
     reason: no source to cite; two of the "Beeline" ones are MTS's (AS8359)
   - name: resolvers in VK Cloud found with Censys, ranges from ntc.party posts, public-dns.info and wirewiki lists
-    reason: found by scanners; wirewiki's terms forbid scraping its pages, public-dns.info did not answer, the VK Cloud addresses were not published; those of trickest/resolvers that are neither a state body's nor a natural person's subscriber line are in draft-scanned.yaml
+    reason: found by scanners; wirewiki's terms forbid scraping its pages, public-dns.info did not answer, the VK Cloud addresses were not published; those of trickest/resolvers that are not a state body's are in draft-scanned.yaml
   - name: open resolvers of state bodies in trickest/resolvers (universities, research and medical institutes, city administrations)
     reason: run by state bodies; left out even of the drafts
-  - name: open resolvers of trickest/resolvers with evidence of a natural person's subscriber line
-    reason: by the PTR of a dynamic or broadband pool, or an inetnum of a private person (README «Draft lists»); counted there, not listed
+  - name: open resolvers of trickest/resolvers that are a proven natural person's subscriber line (class cpe)
+    reason: none proven; the 190 with a subscriber pool or line in the evidence are in draft-scanned.yaml as class subscriber (README «Draft lists»)
   - name: Yandex on port 1253
     reason: only in a Keenetic example, not documented
