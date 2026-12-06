@@ -1,455 +1,460 @@
-# What kind of network an AS is, for the draft lists (README.md, «Draft lists»). The AS numbers are those of the
-# research's tables (bgp.he.net, RIPEstat) and of trickest/resolvers' addresses in the five countries (DB-IP ASN
-# Lite, whose names the new lines keep); the kind is the maintainers' reading of what the AS is:
+# What kind of network an AS is: a HINT for the maintainers and for reading the drafts (README.md, «Draft lists»). It
+# never drops an address and never decides an address's class: that is the address's own evidence. The AS numbers
+# are those of the research's tables (bgp.he.net, RIPEstat) and of trickest/resolvers' addresses in the five
+# countries (DB-IP ASN Lite, whose names the lines keep); the kind is the maintainers' reading, checked against
+# PeeringDB where the network is listed there:
+# - isp: a network that sells access to homes, offices or phones (before 2026-12-06 it was "residential-or-cpe", and
+#   its addresses were dropped; now they are classified one by one);
+# - isp-infra: a carrier's backbone or business network, an exchange, a transit provider;
 # - hosting: data centres, clouds, VPS and hosting companies;
-# - isp-infra: a carrier's backbone or business network, an exchange;
-# - residential-or-cpe: a network that sells access to homes, offices or phones; an open resolver there is most
-#   likely someone's router: never listed, not even as a draft;
+# - enterprise: a company, institution or non-profit that runs a network for itself;
 # - unknown: not known.
+# peeringdb: the network's info_type there (NSP, Cable/DSL/ISP, Content, Enterprise, ...), read 2026-12-06.
+# person: true: the holder is a natural person or an individual entrepreneur; the name is left out.
 # state: true marks a network run by or for a state body: none of its addresses goes into a draft.
-# Ascending by AS number.
-- {asn: 3216, name: "VimpelCom (Beeline)", kind: residential-or-cpe}
-- {asn: 3226, name: "OOO \"NI\"", kind: residential-or-cpe}
-- {asn: 3267, name: "SCIENTIFIC RESEARCH INSTITUTE FOR SYSTEM ANALYSIS OF THE NATIONAL RESEARCH CENT", kind: unknown, state: true, note: "a state research institute"}
-- {asn: 4134, name: "China Telecom (CHINANET backbone)", kind: residential-or-cpe}
-- {asn: 4809, name: "China Telecom CN2", kind: isp-infra}
-- {asn: 4837, name: "China Unicom", kind: residential-or-cpe}
-- {asn: 6856, name: "AO IK \"Informsvyaz-Chernozemye\"", kind: residential-or-cpe}
-- {asn: 6858, name: "JSC \"Severen-Telecom\"", kind: residential-or-cpe}
-- {asn: 8193, name: "Uzbektelecom", kind: residential-or-cpe}
-- {asn: 8200, name: "Uplink LLC", kind: residential-or-cpe}
-- {asn: 8334, name: "JOINT-STOCK COMPANY \"TELEPORT TELECOM\"", kind: residential-or-cpe}
-- {asn: 8342, name: "JSC RTComm.RU", kind: isp-infra, note: "backbone"}
-- {asn: 8359, name: "MTS", kind: residential-or-cpe}
-- {asn: 8369, name: "Intersvyaz-2 JSC", kind: residential-or-cpe}
-- {asn: 8371, name: "PJSC \"Vimpelcom\"", kind: residential-or-cpe}
-- {asn: 8393, name: "\"ASTEL\" JSC", kind: isp-infra}
-- {asn: 8402, name: "VimpelCom (Beeline home internet)", kind: residential-or-cpe}
-- {asn: 8416, name: "InfoLada Ltd", kind: residential-or-cpe}
-- {asn: 8427, name: "Joint Stock Company TransTeleCom", kind: residential-or-cpe}
-- {asn: 8439, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 8449, name: "ElCat", kind: residential-or-cpe, note: "also Kyrgyzstan's only operator of international traffic"}
-- {asn: 8492, name: "\"OBIT\" Ltd.", kind: residential-or-cpe}
-- {asn: 8595, name: "OOO WestCall Ltd.", kind: residential-or-cpe}
-- {asn: 8615, name: "\"Central Telegraph\" Public Joint-stock Company", kind: residential-or-cpe}
-- {asn: 8636, name: "MAXnet Systems Ltd.", kind: residential-or-cpe}
-- {asn: 8641, name: "LLC \"Nauka-Svyaz\"", kind: residential-or-cpe}
-- {asn: 8675, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 8711, name: "JSC Avantel", kind: residential-or-cpe}
-- {asn: 8732, name: "JSC Comcor", kind: residential-or-cpe}
-- {asn: 8749, name: "JSC \"Redcom-lnternet\"", kind: residential-or-cpe}
-- {asn: 9002, name: "RETN", kind: isp-infra}
-- {asn: 9049, name: "ER-Telecom (Dom.ru)", kind: residential-or-cpe}
-- {asn: 9078, name: "Sibirskie Innovacionnye Sistemy Ltd", kind: residential-or-cpe}
-- {asn: 9110, name: "\"AMT GROUP TELECOM\" Limited Liability Company", kind: residential-or-cpe}
-- {asn: 9123, name: "Timeweb", kind: hosting}
-- {asn: 9198, name: "Kazakhtelecom", kind: residential-or-cpe}
-- {asn: 9808, name: "China Mobile", kind: residential-or-cpe}
+# note: what supports the kind, when it is not just the name. Ascending by AS number.
+- {asn: 3216, name: "VimpelCom (Beeline)", kind: isp, peeringdb: "NSP"}
+- {asn: 3226, name: "OOO \"NI\"", kind: isp}
+- {asn: 3267, name: "SCIENTIFIC RESEARCH INSTITUTE FOR SYSTEM ANALYSIS OF THE NATIONAL RESEARCH CENT", kind: unknown, peeringdb: "Educational/Research", state: true, note: "a state research institute"}
+- {asn: 4134, name: "China Telecom (CHINANET backbone)", kind: isp, peeringdb: "NSP"}
+- {asn: 4809, name: "China Telecom CN2", kind: isp-infra, peeringdb: "NSP"}
+- {asn: 4837, name: "China Unicom", kind: isp, peeringdb: "NSP"}
+- {asn: 6856, name: "AO IK \"Informsvyaz-Chernozemye\"", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 6858, name: "JSC \"Severen-Telecom\"", kind: isp, peeringdb: "NSP"}
+- {asn: 8193, name: "Uzbektelecom", kind: isp}
+- {asn: 8200, name: "Uplink LLC", kind: isp}
+- {asn: 8334, name: "JOINT-STOCK COMPANY \"TELEPORT TELECOM\"", kind: isp}
+- {asn: 8342, name: "JSC RTComm.RU", kind: isp-infra, peeringdb: "NSP", note: "backbone"}
+- {asn: 8359, name: "MTS", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 8369, name: "Intersvyaz-2 JSC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 8371, name: "PJSC \"Vimpelcom\"", kind: isp}
+- {asn: 8393, name: "\"ASTEL\" JSC", kind: isp-infra, peeringdb: "NSP"}
+- {asn: 8402, name: "VimpelCom (Beeline home internet)", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 8416, name: "InfoLada Ltd", kind: isp}
+- {asn: 8427, name: "Joint Stock Company TransTeleCom", kind: isp}
+- {asn: 8439, name: "PJSC Rostelecom", kind: isp}
+- {asn: 8449, name: "ElCat", kind: isp, peeringdb: "Cable/DSL/ISP", note: "also Kyrgyzstan's only operator of international traffic"}
+- {asn: 8492, name: "\"OBIT\" Ltd.", kind: isp, peeringdb: "NSP"}
+- {asn: 8595, name: "OOO WestCall Ltd.", kind: isp}
+- {asn: 8615, name: "\"Central Telegraph\" Public Joint-stock Company", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 8636, name: "MAXnet Systems Ltd.", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 8641, name: "LLC \"Nauka-Svyaz\"", kind: isp, peeringdb: "NSP"}
+- {asn: 8675, name: "PJSC Rostelecom", kind: isp}
+- {asn: 8711, name: "JSC Avantel", kind: isp}
+- {asn: 8732, name: "JSC Comcor", kind: isp, peeringdb: "NSP"}
+- {asn: 8749, name: "JSC \"Redcom-lnternet\"", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 9002, name: "RETN", kind: isp-infra, peeringdb: "NSP"}
+- {asn: 9049, name: "ER-Telecom (Dom.ru)", kind: isp, peeringdb: "NSP"}
+- {asn: 9078, name: "Sibirskie Innovacionnye Sistemy Ltd", kind: isp}
+- {asn: 9110, name: "\"AMT GROUP TELECOM\" Limited Liability Company", kind: isp}
+- {asn: 9123, name: "Timeweb", kind: hosting, peeringdb: "NSP"}
+- {asn: 9198, name: "Kazakhtelecom", kind: isp, peeringdb: "NSP"}
+- {asn: 9808, name: "China Mobile", kind: isp, peeringdb: "NSP"}
 - {asn: 9929, name: "China Unicom industrial internet", kind: isp-infra}
-- {asn: 12332, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 12365, name: "Sarkor Telecom", kind: residential-or-cpe}
-- {asn: 12380, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 12389, name: "Rostelecom", kind: residential-or-cpe}
-- {asn: 12418, name: "Quantum CJSC", kind: residential-or-cpe}
-- {asn: 12494, name: "OOO \"Post ltd\"", kind: residential-or-cpe}
-- {asn: 12555, name: "Data-center IMAQLIQ Ltd.", kind: hosting}
-- {asn: 12668, name: "LLC \"KomTehCentr\"", kind: residential-or-cpe}
-- {asn: 12683, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 12695, name: "LLC Digital Network", kind: residential-or-cpe}
-- {asn: 12714, name: "PJSC MegaFon", kind: residential-or-cpe}
-- {asn: 12730, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 12739, name: "CJSC Netline", kind: residential-or-cpe}
-- {asn: 12764, name: "AKNET", kind: residential-or-cpe}
-- {asn: 12772, name: "JSC \"ER-Telecom Holding\"", kind: residential-or-cpe}
+- {asn: 12332, name: "PJSC Rostelecom", kind: isp}
+- {asn: 12365, name: "Sarkor Telecom", kind: isp, peeringdb: "Content"}
+- {asn: 12380, name: "PJSC Rostelecom", kind: isp}
+- {asn: 12389, name: "Rostelecom", kind: isp, peeringdb: "NSP"}
+- {asn: 12418, name: "Quantum CJSC", kind: isp}
+- {asn: 12494, name: "OOO \"Post ltd\"", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 12555, name: "Data-center IMAQLIQ Ltd.", kind: hosting, peeringdb: "Content"}
+- {asn: 12668, name: "LLC \"KomTehCentr\"", kind: isp, peeringdb: "NSP"}
+- {asn: 12683, name: "PJSC Rostelecom", kind: isp}
+- {asn: 12695, name: "LLC Digital Network", kind: isp, peeringdb: "NSP"}
+- {asn: 12714, name: "PJSC MegaFon", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 12730, name: "PJSC Rostelecom", kind: isp}
+- {asn: 12739, name: "CJSC Netline", kind: isp}
+- {asn: 12764, name: "AKNET", kind: isp}
+- {asn: 12772, name: "JSC \"ER-Telecom Holding\"", kind: isp}
 - {asn: 12925, name: "Federal State Budgetary Educational Institution of Higher Education Lomonosov M", kind: unknown, state: true, note: "a federal state educational institution"}
-- {asn: 12997, name: "Kyrgyztelecom", kind: residential-or-cpe}
-- {asn: 13016, name: "Teleline Ltd.", kind: residential-or-cpe}
-- {asn: 13056, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 13118, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 13174, name: "MTS (MTSNet)", kind: residential-or-cpe, note: "also MTS's business resolvers, in countries/ru/resolvers.yaml"}
-- {asn: 13178, name: "LLC \"Real-net\"", kind: residential-or-cpe}
-- {asn: 13238, name: "YANDEX LLC", kind: hosting, note: "Yandex"}
-- {asn: 13296, name: "INNOR Ltd.", kind: residential-or-cpe}
-- {asn: 15493, name: "\"Russian company\" LLC", kind: unknown}
-- {asn: 15582, name: "OJSC Comcor", kind: residential-or-cpe}
-- {asn: 15774, name: "Limited Liability Company \"TTK-Svyaz\"", kind: residential-or-cpe}
-- {asn: 15880, name: "Private entrepreneur Chikalin Anatoly Nikolaevich", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 15886, name: "Ltd. Konnektika", kind: residential-or-cpe}
-- {asn: 16143, name: "OOO NIIR-RadioNet", kind: residential-or-cpe}
-- {asn: 16256, name: "MTS PJSC", kind: residential-or-cpe}
+- {asn: 12997, name: "Kyrgyztelecom", kind: isp, peeringdb: "NSP"}
+- {asn: 13016, name: "Teleline Ltd.", kind: isp}
+- {asn: 13056, name: "PJSC Rostelecom", kind: isp}
+- {asn: 13118, name: "PJSC Rostelecom", kind: isp}
+- {asn: 13174, name: "MTS (MTSNet)", kind: isp, note: "also MTS's business resolvers, in countries/ru/resolvers.yaml"}
+- {asn: 13178, name: "LLC \"Real-net\"", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 13238, name: "YANDEX LLC", kind: hosting, peeringdb: "Content", note: "Yandex"}
+- {asn: 13296, name: "INNOR Ltd.", kind: isp}
+- {asn: 15493, name: "\"Russian company\" LLC", kind: isp, note: "RIPE DB aut-num descr: Internet Service Provider, Tyumen (2026-12-06)"}
+- {asn: 15582, name: "OJSC Comcor", kind: isp}
+- {asn: 15774, name: "Limited Liability Company \"TTK-Svyaz\"", kind: isp}
+- {asn: 15880, name: "an individual's AS", kind: isp, person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 15886, name: "Ltd. Konnektika", kind: isp}
+- {asn: 16143, name: "OOO NIIR-RadioNet", kind: isp}
+- {asn: 16256, name: "MTS PJSC", kind: isp}
 - {asn: 16262, name: "Datacheap LLC", kind: hosting}
-- {asn: 16345, name: "PJSC \"Vimpelcom\"", kind: residential-or-cpe}
-- {asn: 20485, name: "TransTeleCom (TTK)", kind: residential-or-cpe}
-- {asn: 20632, name: "PJSC MegaFon", kind: residential-or-cpe}
-- {asn: 20866, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 21001, name: "NETKA TELEKOM LLC", kind: residential-or-cpe}
-- {asn: 21017, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 21127, name: "TransTeleCom (TTK)", kind: residential-or-cpe}
-- {asn: 21191, name: "Joint Stock Company TransTeleCom", kind: residential-or-cpe}
-- {asn: 21299, name: "Kar-Tel (Beeline Kazakhstan)", kind: residential-or-cpe}
-- {asn: 21365, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 21367, name: "TrunkMobile JSC", kind: residential-or-cpe}
-- {asn: 21378, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 21453, name: "Flex Ltd.", kind: residential-or-cpe}
-- {asn: 21479, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 21487, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 23242, name: "LLC \"City-Telekom\"", kind: residential-or-cpe}
-- {asn: 23764, name: "China Telecom Global (CTGNet)", kind: isp-infra}
-- {asn: 24739, name: "JSC \"Severen-Telecom\"", kind: residential-or-cpe}
-- {asn: 24955, name: "Ufanet", kind: residential-or-cpe}
-- {asn: 25035, name: "Transfer Ltd", kind: residential-or-cpe}
-- {asn: 25159, name: "MegaFon", kind: residential-or-cpe}
-- {asn: 25227, name: "JSC \"ER-Telecom Holding\"", kind: residential-or-cpe}
-- {asn: 25379, name: "PEKITEL Ltd.", kind: residential-or-cpe}
-- {asn: 25490, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 25513, name: "MGTS", kind: residential-or-cpe}
-- {asn: 25515, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 25549, name: "JSC \"ER-Telecom Holding\"", kind: residential-or-cpe}
-- {asn: 28812, name: "PJSC \"Bashinformsvyaz\"", kind: residential-or-cpe}
-- {asn: 28891, name: "CJSC City Telecom", kind: residential-or-cpe}
-- {asn: 28910, name: "Uzbektelecom", kind: residential-or-cpe}
-- {asn: 29061, name: "Saima Telecom", kind: residential-or-cpe}
-- {asn: 29069, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 29076, name: "Citytelecom LLC", kind: residential-or-cpe}
-- {asn: 29124, name: "Iskratelecom JSC", kind: residential-or-cpe}
-- {asn: 29125, name: "PJSC \"Vimpelcom\"", kind: residential-or-cpe}
-- {asn: 29182, name: "JSC IOT", kind: hosting, note: "a hosting company"}
-- {asn: 29190, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 29194, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 29196, name: "LLC \"INZHENERNYE SETI - TELEKOM\"", kind: residential-or-cpe}
-- {asn: 29226, name: "JSC Mastertel", kind: residential-or-cpe}
-- {asn: 29304, name: "JSC SATIS-TL-94", kind: residential-or-cpe}
-- {asn: 29355, name: "Kcell", kind: residential-or-cpe}
-- {asn: 29456, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 29555, name: "Mobile Telecom-Service (Tele2/Altel)", kind: residential-or-cpe}
-- {asn: 30729, name: "TRANSFER Ltd.", kind: residential-or-cpe}
+- {asn: 16345, name: "PJSC \"Vimpelcom\"", kind: isp}
+- {asn: 20485, name: "TransTeleCom (TTK)", kind: isp, peeringdb: "NSP"}
+- {asn: 20632, name: "PJSC MegaFon", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 20866, name: "MTS PJSC", kind: isp}
+- {asn: 21001, name: "NETKA TELEKOM LLC", kind: isp}
+- {asn: 21017, name: "PJSC Rostelecom", kind: isp}
+- {asn: 21127, name: "TransTeleCom (TTK)", kind: isp}
+- {asn: 21191, name: "Joint Stock Company TransTeleCom", kind: isp}
+- {asn: 21299, name: "Kar-Tel (Beeline Kazakhstan)", kind: isp, peeringdb: "NSP"}
+- {asn: 21365, name: "MTS PJSC", kind: isp}
+- {asn: 21367, name: "TrunkMobile JSC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 21378, name: "PJSC Rostelecom", kind: isp}
+- {asn: 21453, name: "Flex Ltd.", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 21479, name: "PJSC Rostelecom", kind: isp}
+- {asn: 21487, name: "PJSC Rostelecom", kind: isp}
+- {asn: 23242, name: "LLC \"City-Telekom\"", kind: isp}
+- {asn: 23764, name: "China Telecom Global (CTGNet)", kind: isp-infra, peeringdb: "NSP"}
+- {asn: 24739, name: "JSC \"Severen-Telecom\"", kind: isp, peeringdb: "NSP"}
+- {asn: 24955, name: "Ufanet", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 25035, name: "Transfer Ltd", kind: isp}
+- {asn: 25159, name: "MegaFon", kind: isp}
+- {asn: 25227, name: "JSC \"ER-Telecom Holding\"", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 25379, name: "PEKITEL Ltd.", kind: isp}
+- {asn: 25490, name: "PJSC Rostelecom", kind: isp}
+- {asn: 25513, name: "MGTS", kind: isp}
+- {asn: 25515, name: "PJSC Rostelecom", kind: isp}
+- {asn: 25549, name: "JSC \"ER-Telecom Holding\"", kind: isp}
+- {asn: 28812, name: "PJSC \"Bashinformsvyaz\"", kind: isp}
+- {asn: 28891, name: "CJSC City Telecom", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 28910, name: "Uzbektelecom", kind: isp, peeringdb: "NSP"}
+- {asn: 29061, name: "Saima Telecom", kind: isp, peeringdb: "NSP"}
+- {asn: 29069, name: "PJSC Rostelecom", kind: isp}
+- {asn: 29076, name: "Citytelecom LLC", kind: isp, peeringdb: "NSP"}
+- {asn: 29124, name: "Iskratelecom JSC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 29125, name: "PJSC \"Vimpelcom\"", kind: isp}
+- {asn: 29182, name: "JSC IOT", kind: hosting, peeringdb: "Content", note: "a hosting company"}
+- {asn: 29190, name: "MTS PJSC", kind: isp}
+- {asn: 29194, name: "MTS PJSC", kind: isp}
+- {asn: 29196, name: "LLC \"INZHENERNYE SETI - TELEKOM\"", kind: isp}
+- {asn: 29226, name: "JSC Mastertel", kind: isp, peeringdb: "NSP"}
+- {asn: 29304, name: "JSC SATIS-TL-94", kind: isp}
+- {asn: 29355, name: "Kcell", kind: isp, peeringdb: "NSP"}
+- {asn: 29456, name: "PJSC Rostelecom", kind: isp}
+- {asn: 29555, name: "Mobile Telecom-Service (Tele2/Altel)", kind: isp, peeringdb: "NSP"}
+- {asn: 30729, name: "TRANSFER Ltd.", kind: isp}
 - {asn: 30745, name: "Site LLC", kind: unknown}
-- {asn: 30833, name: "Technology & Networks LLC", kind: residential-or-cpe}
-- {asn: 30852, name: "InfoLada Ltd", kind: residential-or-cpe}
-- {asn: 30855, name: "Tele-plus LLC", kind: residential-or-cpe}
+- {asn: 30833, name: "Technology & Networks LLC", kind: isp}
+- {asn: 30852, name: "InfoLada Ltd", kind: isp}
+- {asn: 30855, name: "Tele-plus LLC", kind: isp}
 - {asn: 30871, name: "Municipalnoe kazennoe uchrezhdenie goroda Novosibirska \"Hozyaistvennoe upravlen", kind: unknown, state: true, note: "a municipal institution"}
-- {asn: 30922, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 30936, name: "RENET COM Ltd.", kind: residential-or-cpe}
-- {asn: 31133, name: "MegaFon", kind: residential-or-cpe}
-- {asn: 31163, name: "PJSC MegaFon", kind: residential-or-cpe}
-- {asn: 31200, name: "Novotelecom Ltd", kind: residential-or-cpe}
-- {asn: 31203, name: "Sharq Telekom", kind: residential-or-cpe}
-- {asn: 31205, name: "PJSC MegaFon", kind: residential-or-cpe}
-- {asn: 31208, name: "PJSC MegaFon", kind: residential-or-cpe}
-- {asn: 31257, name: "Orion Telecom LLC", kind: residential-or-cpe}
-- {asn: 31357, name: "Limited Company Information and Consulting Agency", kind: unknown}
-- {asn: 31359, name: "PJSC \"Vimpelcom\"", kind: residential-or-cpe}
-- {asn: 31364, name: "Joint Stock Company TransTeleCom", kind: residential-or-cpe}
-- {asn: 31370, name: "OOO \"Gruppa MosLine\"", kind: residential-or-cpe}
-- {asn: 31430, name: "OOO Suntel", kind: residential-or-cpe}
-- {asn: 31724, name: "Svyazist LLC", kind: residential-or-cpe}
-- {asn: 33871, name: "Norilsk-Telecom JSC", kind: residential-or-cpe}
-- {asn: 33892, name: "LLC \"Severskelectrosvyaz\"", kind: residential-or-cpe}
-- {asn: 33934, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 33987, name: "Netway ltd", kind: residential-or-cpe}
-- {asn: 33991, name: "Igra-Service LLC", kind: residential-or-cpe}
-- {asn: 34123, name: "Netorn LLC", kind: residential-or-cpe}
-- {asn: 34168, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 34250, name: "Uzbektelecom", kind: residential-or-cpe}
-- {asn: 34267, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 34300, name: "Internet-Cosmos LLC", kind: residential-or-cpe}
-- {asn: 34351, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 34434, name: "JSC Atlas-2", kind: residential-or-cpe}
-- {asn: 34470, name: "PortTelekom LLC", kind: residential-or-cpe}
-- {asn: 34518, name: "Radiokom Ltd.", kind: residential-or-cpe}
-- {asn: 34550, name: "LLC Intercon", kind: residential-or-cpe}
-- {asn: 34602, name: "MEGASVYAZ LLC", kind: residential-or-cpe}
-- {asn: 34629, name: "\"Resurs-Svyaz\" Ltd", kind: residential-or-cpe}
-- {asn: 34718, name: "IST Telekom", kind: residential-or-cpe}
-- {asn: 34757, name: "Sibirskie Seti Ltd.", kind: residential-or-cpe}
+- {asn: 30922, name: "MTS PJSC", kind: isp}
+- {asn: 30936, name: "RENET COM Ltd.", kind: isp}
+- {asn: 31133, name: "MegaFon", kind: isp, peeringdb: "NSP"}
+- {asn: 31163, name: "PJSC MegaFon", kind: isp}
+- {asn: 31200, name: "Novotelecom Ltd", kind: isp}
+- {asn: 31203, name: "Sharq Telekom", kind: isp}
+- {asn: 31205, name: "PJSC MegaFon", kind: isp}
+- {asn: 31208, name: "PJSC MegaFon", kind: isp}
+- {asn: 31257, name: "Orion Telecom LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 31357, name: "Limited Company Information and Consulting Agency", kind: isp, note: "RIPE DB aut-num remarks list five carriers as upstreams; ipinfo PTRs under the holder's domain name a client pool (2026-12-06)"}
+- {asn: 31359, name: "PJSC \"Vimpelcom\"", kind: isp}
+- {asn: 31364, name: "Joint Stock Company TransTeleCom", kind: isp}
+- {asn: 31370, name: "OOO \"Gruppa MosLine\"", kind: isp, peeringdb: "NSP"}
+- {asn: 31430, name: "OOO Suntel", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 31724, name: "Svyazist LLC", kind: isp}
+- {asn: 33871, name: "Norilsk-Telecom JSC", kind: isp}
+- {asn: 33892, name: "LLC \"Severskelectrosvyaz\"", kind: isp}
+- {asn: 33934, name: "PJSC Rostelecom", kind: isp}
+- {asn: 33987, name: "Netway ltd", kind: isp}
+- {asn: 33991, name: "Igra-Service LLC", kind: isp}
+- {asn: 34123, name: "Netorn LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 34168, name: "PJSC Rostelecom", kind: isp}
+- {asn: 34250, name: "Uzbektelecom", kind: isp}
+- {asn: 34267, name: "PJSC Rostelecom", kind: isp}
+- {asn: 34300, name: "Internet-Cosmos LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 34351, name: "MTS PJSC", kind: isp}
+- {asn: 34434, name: "JSC Atlas-2", kind: isp}
+- {asn: 34470, name: "PortTelekom LLC", kind: isp}
+- {asn: 34518, name: "Radiokom Ltd.", kind: isp}
+- {asn: 34550, name: "LLC Intercon", kind: isp}
+- {asn: 34602, name: "MEGASVYAZ LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 34629, name: "\"Resurs-Svyaz\" Ltd", kind: isp}
+- {asn: 34718, name: "IST Telekom", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 34757, name: "Sibirskie Seti Ltd.", kind: isp, peeringdb: "Cable/DSL/ISP"}
 - {asn: 34849, name: "Federal State Institution of Higher Professional Education \"Peoples Friendship ", kind: unknown, state: true, note: "a federal state educational institution"}
-- {asn: 34892, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 35000, name: "JSC \"Severen-Telecom\"", kind: residential-or-cpe}
-- {asn: 35032, name: "LLC SIP \"NIS\"", kind: residential-or-cpe}
-- {asn: 35087, name: "NTSI Telecom Ltd", kind: residential-or-cpe}
-- {asn: 35104, name: "QMOBILE (Jusan Mobile)", kind: residential-or-cpe}
-- {asn: 35125, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 35168, name: "TNS-Plus", kind: residential-or-cpe}
-- {asn: 35527, name: "AlfaTEL OOO", kind: residential-or-cpe}
-- {asn: 35539, name: "Information and Communication Technologies LLC", kind: residential-or-cpe}
-- {asn: 35566, name: "Kar-Tel (Beeline Kazakhstan)", kind: residential-or-cpe}
-- {asn: 35645, name: "Limited Liability Company \"VLADINFO\"", kind: residential-or-cpe}
-- {asn: 35723, name: "Transport Telecom Company Ltd", kind: residential-or-cpe}
-- {asn: 35768, name: "Sergey Cherentayev", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 35810, name: "BIG TELECOM JSC", kind: residential-or-cpe}
-- {asn: 35816, name: "Lancom Ltd.", kind: residential-or-cpe}
-- {asn: 35824, name: "Commaster Ltd.", kind: residential-or-cpe}
-- {asn: 37963, name: "Hangzhou Alibaba Advertising Co.,Ltd.", kind: hosting, note: "Alibaba Cloud"}
-- {asn: 38917, name: "INTERCOMTEL Limited Company", kind: residential-or-cpe}
-- {asn: 38934, name: "Pride Limited company", kind: residential-or-cpe}
-- {asn: 38972, name: "Suhoy Log Intersat Ltd.", kind: residential-or-cpe}
-- {asn: 38984, name: "M9 COM LTD", kind: residential-or-cpe}
-- {asn: 39001, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 39032, name: "\"IST TELEKOM\" LLC", kind: residential-or-cpe}
-- {asn: 39042, name: "LLC Global Telecom Co", kind: residential-or-cpe}
+- {asn: 34892, name: "PJSC Rostelecom", kind: isp}
+- {asn: 35000, name: "JSC \"Severen-Telecom\"", kind: isp, peeringdb: "NSP"}
+- {asn: 35032, name: "LLC SIP \"NIS\"", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 35087, name: "NTSI Telecom Ltd", kind: isp}
+- {asn: 35104, name: "QMOBILE (Jusan Mobile)", kind: isp, peeringdb: "NSP"}
+- {asn: 35125, name: "PJSC Rostelecom", kind: isp}
+- {asn: 35168, name: "TNS-Plus", kind: isp, peeringdb: "NSP"}
+- {asn: 35527, name: "AlfaTEL OOO", kind: isp}
+- {asn: 35539, name: "Information and Communication Technologies LLC", kind: isp}
+- {asn: 35566, name: "Kar-Tel (Beeline Kazakhstan)", kind: isp}
+- {asn: 35645, name: "Limited Liability Company \"VLADINFO\"", kind: isp}
+- {asn: 35723, name: "Transport Telecom Company Ltd", kind: isp}
+- {asn: 35768, name: "an individual's AS", kind: isp, peeringdb: "Route Server", person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 35810, name: "BIG TELECOM JSC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 35816, name: "Lancom Ltd.", kind: isp}
+- {asn: 35824, name: "Commaster Ltd.", kind: isp}
+- {asn: 37963, name: "Hangzhou Alibaba Advertising Co.,Ltd.", kind: hosting, peeringdb: "Content", note: "Alibaba Cloud"}
+- {asn: 38917, name: "INTERCOMTEL Limited Company", kind: isp}
+- {asn: 38934, name: "Pride Limited company", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 38972, name: "Suhoy Log Intersat Ltd.", kind: isp}
+- {asn: 38984, name: "M9 COM LTD", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 39001, name: "MTS PJSC", kind: isp}
+- {asn: 39032, name: "\"IST TELEKOM\" LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 39042, name: "LLC Global Telecom Co", kind: isp}
 - {asn: 39045, name: "Gazprom telecom LLC", kind: isp-infra, note: "a corporate carrier"}
-- {asn: 39156, name: "First Telecom Ltd", kind: residential-or-cpe}
-- {asn: 39167, name: "PJSC Kalibr", kind: unknown, note: "an industrial company"}
-- {asn: 39434, name: "Subnet LLC", kind: residential-or-cpe}
-- {asn: 39442, name: "JSC RDE \"Unico\"", kind: unknown}
-- {asn: 39493, name: "CJSC Kolomna-Sviaz TV", kind: residential-or-cpe}
-- {asn: 39735, name: "\"Permtelecom\" Ltd", kind: residential-or-cpe}
-- {asn: 39811, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 39821, name: "OOO Versiya", kind: residential-or-cpe}
-- {asn: 39927, name: "E-Light-Telecom Ltd.", kind: residential-or-cpe}
-- {asn: 40993, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 40995, name: "Sibirskie Seti Ltd.", kind: residential-or-cpe}
-- {asn: 41102, name: "ZR-Telecom plus Ltd.", kind: residential-or-cpe}
-- {asn: 41161, name: "Artem Zubkov", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 41202, name: "Unitel (Beeline Uzbekistan)", kind: residential-or-cpe}
-- {asn: 41329, name: "Sky Mobile", kind: residential-or-cpe}
-- {asn: 41330, name: "T2 Mobile LLC", kind: residential-or-cpe}
-- {asn: 41475, name: "SDK Ltd.", kind: residential-or-cpe}
-- {asn: 41560, name: "UGMK-Telecom LLC", kind: residential-or-cpe}
-- {asn: 41704, name: "JSC \"Ufanet\"", kind: residential-or-cpe}
+- {asn: 39156, name: "First Telecom Ltd", kind: isp}
+- {asn: 39167, name: "PJSC Kalibr", kind: enterprise, note: "RIPE DB aut-num status ASSIGNED (an end user's AS); the holder is a public joint-stock company (2026-12-06)"}
+- {asn: 39434, name: "Subnet LLC", kind: isp}
+- {asn: 39442, name: "JSC RDE \"Unico\"", kind: isp, note: "RIPE DB aut-num remarks name ISP peers and upstreams; listed in PeeringDB with no info_type (2026-12-06)"}
+- {asn: 39493, name: "CJSC Kolomna-Sviaz TV", kind: isp}
+- {asn: 39735, name: "\"Permtelecom\" Ltd", kind: isp}
+- {asn: 39811, name: "MTS PJSC", kind: isp}
+- {asn: 39821, name: "OOO Versiya", kind: isp, peeringdb: "NSP"}
+- {asn: 39927, name: "E-Light-Telecom Ltd.", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 40993, name: "MTS PJSC", kind: isp}
+- {asn: 40995, name: "Sibirskie Seti Ltd.", kind: isp}
+- {asn: 41102, name: "ZR-Telecom plus Ltd.", kind: isp}
+- {asn: 41161, name: "an individual's AS", kind: isp, person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 41202, name: "Unitel (Beeline Uzbekistan)", kind: isp}
+- {asn: 41329, name: "Sky Mobile", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 41330, name: "T2 Mobile LLC", kind: isp}
+- {asn: 41475, name: "SDK Ltd.", kind: isp}
+- {asn: 41560, name: "UGMK-Telecom LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 41704, name: "JSC \"Ufanet\"", kind: isp}
 - {asn: 41740, name: "MSK-IX, the national domain name system (NSDI)", kind: isp-infra, state: true, note: "NSDI is the state's resolver system; its public addresses are curated in countries/ru/resolvers.yaml"}
-- {asn: 41750, name: "Mega-Line", kind: residential-or-cpe}
-- {asn: 41771, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 41798, name: "Transtelecom (Kazakhstan)", kind: residential-or-cpe}
-- {asn: 41822, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 42065, name: "Global Network Management Inc", kind: isp-infra, note: "business and transit"}
-- {asn: 42087, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 42110, name: "PJSC \"Vimpelcom\"", kind: residential-or-cpe}
-- {asn: 42187, name: "Regional Information Technologies Ltd.", kind: residential-or-cpe}
-- {asn: 42239, name: "Ltd. \"Cypher\"", kind: residential-or-cpe}
-- {asn: 42362, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 42377, name: "Youth Autonomous Non-Commercial Organisation Home Computer Network \"Strela\"", kind: unknown, note: "a non-profit"}
-- {asn: 42387, name: "Limited Company Svyazservice", kind: residential-or-cpe}
-- {asn: 42478, name: "\"Yug-Link\" Ltd.", kind: residential-or-cpe}
-- {asn: 42498, name: "Gerkon LTD", kind: residential-or-cpe}
-- {asn: 42516, name: "Sovtest-Internet Limited Liability Company", kind: residential-or-cpe}
-- {asn: 42526, name: "COMPUTER COMMUNICATION SYSTEMS LLC", kind: residential-or-cpe}
-- {asn: 42548, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 42574, name: "Novaya Sibir Plus Ltd.", kind: residential-or-cpe}
-- {asn: 42610, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 42632, name: "MnogoByte LLC", kind: hosting}
-- {asn: 42753, name: "Sergey Cherentayev", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 42892, name: "PE Filimonov Boris Yurievich", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 42919, name: "LTD Darya", kind: residential-or-cpe}
-- {asn: 43038, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 43132, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 43148, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 43168, name: "Singer-Computer Ltd.", kind: residential-or-cpe}
-- {asn: 43182, name: "ITT Ltd.", kind: residential-or-cpe}
-- {asn: 43267, name: "JSC \"Severen-Telecom\"", kind: residential-or-cpe}
-- {asn: 43274, name: "Teleradiocompany Teleos-1 Ltd", kind: residential-or-cpe}
-- {asn: 43530, name: "Limited Liability Company Irtelcom", kind: residential-or-cpe}
-- {asn: 43574, name: "PJSC Rostelecom", kind: residential-or-cpe}
-- {asn: 43714, name: "Production co-operative Economic-legal laboratory", kind: unknown}
-- {asn: 43720, name: "MTS OJSC", kind: residential-or-cpe}
-- {asn: 43727, name: "Kvant-Telecom", kind: isp-infra}
-- {asn: 43761, name: "SvyazService Ltd", kind: residential-or-cpe}
-- {asn: 43801, name: "LLC Modern Communication Technologies", kind: residential-or-cpe}
+- {asn: 41750, name: "Mega-Line", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 41771, name: "MTS PJSC", kind: isp}
+- {asn: 41798, name: "Transtelecom (Kazakhstan)", kind: isp, peeringdb: "NSP"}
+- {asn: 41822, name: "MTS PJSC", kind: isp}
+- {asn: 42065, name: "Global Network Management Inc", kind: isp-infra, peeringdb: "Cable/DSL/ISP", note: "business and transit"}
+- {asn: 42087, name: "MTS PJSC", kind: isp}
+- {asn: 42110, name: "PJSC \"Vimpelcom\"", kind: isp}
+- {asn: 42187, name: "Regional Information Technologies Ltd.", kind: isp}
+- {asn: 42239, name: "Ltd. \"Cypher\"", kind: isp, peeringdb: "NSP"}
+- {asn: 42362, name: "PJSC Rostelecom", kind: isp}
+- {asn: 42377, name: "Youth Autonomous Non-Commercial Organisation Home Computer Network \"Strela\"", kind: isp, note: "the holder's registered name says a home computer network; RIPE DB aut-num remarks give an exchange as uplink (2026-12-06)"}
+- {asn: 42387, name: "Limited Company Svyazservice", kind: isp}
+- {asn: 42478, name: "\"Yug-Link\" Ltd.", kind: isp}
+- {asn: 42498, name: "Gerkon LTD", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 42516, name: "Sovtest-Internet Limited Liability Company", kind: isp}
+- {asn: 42526, name: "COMPUTER COMMUNICATION SYSTEMS LLC", kind: isp}
+- {asn: 42548, name: "PJSC Rostelecom", kind: isp}
+- {asn: 42574, name: "Novaya Sibir Plus Ltd.", kind: isp, peeringdb: "NSP"}
+- {asn: 42610, name: "PJSC Rostelecom", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 42632, name: "MnogoByte LLC", kind: hosting, peeringdb: "Content"}
+- {asn: 42753, name: "an individual's AS", kind: isp, person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 42892, name: "an individual's AS", kind: isp, peeringdb: "Cable/DSL/ISP", person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 42919, name: "LTD Darya", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 43038, name: "MTS PJSC", kind: isp}
+- {asn: 43132, name: "PJSC Rostelecom", kind: isp}
+- {asn: 43148, name: "MTS PJSC", kind: isp}
+- {asn: 43168, name: "Singer-Computer Ltd.", kind: isp}
+- {asn: 43182, name: "ITT Ltd.", kind: isp}
+- {asn: 43267, name: "JSC \"Severen-Telecom\"", kind: isp}
+- {asn: 43274, name: "Teleradiocompany Teleos-1 Ltd", kind: isp}
+- {asn: 43530, name: "Limited Liability Company Irtelcom", kind: isp}
+- {asn: 43574, name: "PJSC Rostelecom", kind: isp}
+- {asn: 43714, name: "Production co-operative Economic-legal laboratory", kind: isp, peeringdb: "Cable/DSL/ISP", note: "PeeringDB info_type Cable/DSL/ISP (2026-12-06)"}
+- {asn: 43720, name: "MTS OJSC", kind: isp}
+- {asn: 43727, name: "Kvant-Telecom", kind: isp-infra, peeringdb: "Cable/DSL/ISP"}
+- {asn: 43761, name: "SvyazService Ltd", kind: isp}
+- {asn: 43801, name: "LLC Modern Communication Technologies", kind: isp}
 - {asn: 43832, name: "MSK-IX", kind: isp-infra}
-- {asn: 43966, name: "OOO \"IT-Region\"", kind: residential-or-cpe}
-- {asn: 43972, name: "Sergey Olenich", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 43994, name: "SMARTNET TOO", kind: residential-or-cpe}
-- {asn: 44046, name: "TverLine Ltd.", kind: residential-or-cpe}
-- {asn: 44068, name: "Petersburg Internet Network ltd.", kind: residential-or-cpe}
-- {asn: 44206, name: "Sibirskie Seti Ltd.", kind: residential-or-cpe}
-- {asn: 44265, name: "Smoltelecom Ltd", kind: residential-or-cpe}
-- {asn: 44267, name: "EN+ TELECOM LLC", kind: residential-or-cpe}
-- {asn: 44391, name: "JSC Elektrosvyaz", kind: residential-or-cpe}
-- {asn: 44507, name: "OJSC Kostroma Municipal Telephone Network", kind: residential-or-cpe}
-- {asn: 44552, name: "\"Altura\" ltd.", kind: residential-or-cpe}
-- {asn: 44572, name: "LTD ParmaTel", kind: residential-or-cpe}
+- {asn: 43966, name: "OOO \"IT-Region\"", kind: isp}
+- {asn: 43972, name: "an individual's AS", kind: isp, person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 43994, name: "SMARTNET TOO", kind: isp, peeringdb: "NSP"}
+- {asn: 44046, name: "TverLine Ltd.", kind: isp}
+- {asn: 44068, name: "Petersburg Internet Network ltd.", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 44206, name: "Sibirskie Seti Ltd.", kind: isp, peeringdb: "Enterprise"}
+- {asn: 44265, name: "Smoltelecom Ltd", kind: isp}
+- {asn: 44267, name: "EN+ TELECOM LLC", kind: isp, peeringdb: "NSP"}
+- {asn: 44391, name: "JSC Elektrosvyaz", kind: isp}
+- {asn: 44507, name: "OJSC Kostroma Municipal Telephone Network", kind: isp, peeringdb: "Enterprise"}
+- {asn: 44552, name: "\"Altura\" ltd.", kind: isp}
+- {asn: 44572, name: "LTD ParmaTel", kind: isp}
 - {asn: 44604, name: "JSC KVANT-TELEKOM", kind: isp-infra}
-- {asn: 44622, name: "Mifril+ LLC", kind: residential-or-cpe}
-- {asn: 44724, name: "Octopusnet LTD", kind: residential-or-cpe}
-- {asn: 44811, name: "JSC Avantel", kind: residential-or-cpe}
-- {asn: 44923, name: "Saint-Petersburg Computer Networks Ltd.", kind: residential-or-cpe}
-- {asn: 44941, name: "ZAO Astrakhan Digital Television", kind: residential-or-cpe}
-- {asn: 45102, name: "Alibaba (US) Technology Co., Ltd.", kind: hosting, note: "Alibaba Cloud"}
-- {asn: 47119, name: "JSC \"Ufanet\"", kind: residential-or-cpe}
-- {asn: 47165, name: "Omskie kabelnye seti Ltd.", kind: residential-or-cpe}
-- {asn: 47237, name: "NUR Telecom (O!)", kind: residential-or-cpe}
-- {asn: 47321, name: "Autonomous Non-Profit Organization \"Institute of Engineering Physics\"", kind: unknown, note: "a non-profit"}
-- {asn: 47370, name: "Firma Sotrudnik Plus Ltd.", kind: residential-or-cpe}
-- {asn: 47379, name: "SITS Ltd", kind: residential-or-cpe}
-- {asn: 47562, name: "Fast Link Ltd", kind: residential-or-cpe}
-- {asn: 47764, name: "VK (VK Cloud)", kind: hosting}
-- {asn: 47895, name: "LTD \"Erline\"", kind: residential-or-cpe}
-- {asn: 47909, name: "Baikal telecom LLC", kind: residential-or-cpe}
-- {asn: 47914, name: "OOO Creative Direct Marketing Solutions", kind: unknown}
-- {asn: 47939, name: "TDV \"Teleradio company \"Yalta\"", kind: residential-or-cpe}
-- {asn: 47996, name: "Kommunikatsyi Stels Ltd.", kind: residential-or-cpe}
-- {asn: 48078, name: "Dagomys Telecom LLC", kind: residential-or-cpe}
-- {asn: 48089, name: "Infanet Ltd.", kind: residential-or-cpe}
+- {asn: 44622, name: "Mifril+ LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 44724, name: "Octopusnet LTD", kind: isp}
+- {asn: 44811, name: "JSC Avantel", kind: isp}
+- {asn: 44923, name: "Saint-Petersburg Computer Networks Ltd.", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 44941, name: "ZAO Astrakhan Digital Television", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 45102, name: "Alibaba (US) Technology Co., Ltd.", kind: hosting, peeringdb: "Content", note: "Alibaba Cloud"}
+- {asn: 47119, name: "JSC \"Ufanet\"", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 47165, name: "Omskie kabelnye seti Ltd.", kind: isp}
+- {asn: 47237, name: "NUR Telecom (O!)", kind: isp}
+- {asn: 47321, name: "Autonomous Non-Profit Organization \"Institute of Engineering Physics\"", kind: isp, peeringdb: "Cable/DSL/ISP", note: "PeeringDB info_type Cable/DSL/ISP (2026-12-06)"}
+- {asn: 47370, name: "Firma Sotrudnik Plus Ltd.", kind: isp}
+- {asn: 47379, name: "SITS Ltd", kind: isp, peeringdb: "NSP"}
+- {asn: 47562, name: "Fast Link Ltd", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 47764, name: "VK (VK Cloud)", kind: hosting, peeringdb: "Content"}
+- {asn: 47895, name: "LTD \"Erline\"", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 47909, name: "Baikal telecom LLC", kind: isp}
+- {asn: 47914, name: "OOO Creative Direct Marketing Solutions", kind: isp, peeringdb: "Cable/DSL/ISP", note: "PeeringDB info_type Cable/DSL/ISP (2026-12-06)"}
+- {asn: 47939, name: "TDV \"Teleradio company \"Yalta\"", kind: isp}
+- {asn: 47996, name: "Kommunikatsyi Stels Ltd.", kind: isp}
+- {asn: 48078, name: "Dagomys Telecom LLC", kind: isp}
+- {asn: 48089, name: "Infanet Ltd.", kind: isp}
 - {asn: 48096, name: "Enterprise Cloud Ltd.", kind: hosting}
-- {asn: 48124, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 48129, name: "IRBIS Telecommunications Ltd.", kind: residential-or-cpe}
-- {asn: 48166, name: "FORTEX CJSC", kind: residential-or-cpe}
-- {asn: 48176, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 48188, name: "K-Service LLC", kind: residential-or-cpe}
-- {asn: 48209, name: "OOO LANCRONIX", kind: residential-or-cpe}
-- {asn: 48212, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 48234, name: "DOO Realnet", kind: residential-or-cpe}
-- {asn: 48249, name: "\"Capital Telecom\" Limited Company", kind: residential-or-cpe}
+- {asn: 48124, name: "MTS PJSC", kind: isp}
+- {asn: 48129, name: "IRBIS Telecommunications Ltd.", kind: isp, peeringdb: "NSP"}
+- {asn: 48166, name: "FORTEX CJSC", kind: isp, peeringdb: "NSP"}
+- {asn: 48176, name: "MTS PJSC", kind: isp, peeringdb: "NSP"}
+- {asn: 48188, name: "K-Service LLC", kind: isp}
+- {asn: 48209, name: "OOO LANCRONIX", kind: isp}
+- {asn: 48212, name: "MTS PJSC", kind: isp}
+- {asn: 48234, name: "DOO Realnet", kind: isp}
+- {asn: 48249, name: "\"Capital Telecom\" Limited Company", kind: isp}
 - {asn: 48282, name: "Hosting technology LTD", kind: hosting}
-- {asn: 48293, name: "Uniontel Ltd", kind: residential-or-cpe}
-- {asn: 48330, name: "FOP Sinev Maksim Viktorovich", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 48333, name: "RTS LLC", kind: residential-or-cpe}
-- {asn: 48347, name: "JSC Mediasoft ekspert", kind: unknown}
-- {asn: 48354, name: "CityLink Ltd", kind: residential-or-cpe}
-- {asn: 48366, name: "Inforoom Ltd.", kind: residential-or-cpe}
-- {asn: 48441, name: "Society with limited liability MagLAN", kind: residential-or-cpe}
-- {asn: 48503, name: "Mobile Telecom-Service (Tele2/Altel)", kind: residential-or-cpe}
-- {asn: 48541, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 48612, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 48642, name: "Joint stock company \"For\"", kind: unknown}
-- {asn: 48716, name: "PS Internet Company", kind: hosting}
-- {asn: 48781, name: "AVK-computer ltd", kind: residential-or-cpe}
-- {asn: 48822, name: "Universum bit Ltd.", kind: residential-or-cpe}
-- {asn: 48842, name: "FRIEND IT Ltd", kind: residential-or-cpe}
-- {asn: 48940, name: "Link Ltd.", kind: residential-or-cpe}
-- {asn: 49273, name: "COSCOM (Ucell)", kind: residential-or-cpe}
-- {asn: 49320, name: "Golitsyno Telecom Ltd", kind: residential-or-cpe}
-- {asn: 49325, name: "OOO SET", kind: residential-or-cpe}
-- {asn: 49368, name: "DomoLAN Ltd.", kind: residential-or-cpe}
-- {asn: 49403, name: "AVK-Wellcom Ltd.", kind: residential-or-cpe}
-- {asn: 49505, name: "Selectel", kind: hosting}
-- {asn: 49617, name: "Nikita Sergienko", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 49718, name: "Nizhnevolzhskie Telecommunication Networks Real LLC", kind: residential-or-cpe}
-- {asn: 49722, name: "SP Line Ltd", kind: residential-or-cpe}
-- {asn: 49724, name: "CJSC Vainah Telecom", kind: residential-or-cpe}
-- {asn: 49732, name: "Joint Stock Company Tyvasviazinform", kind: residential-or-cpe}
-- {asn: 49749, name: "VostokMediaSvyaz Ltd.", kind: residential-or-cpe}
-- {asn: 49779, name: "Joint-Stock Company Investpribor", kind: unknown, note: "an industrial company"}
-- {asn: 49814, name: "TomGate LLC", kind: residential-or-cpe}
-- {asn: 49816, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 49925, name: "LLC South Networks", kind: residential-or-cpe}
+- {asn: 48293, name: "Uniontel Ltd", kind: isp, peeringdb: "NSP"}
+- {asn: 48330, name: "an individual's AS", kind: isp, person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 48333, name: "RTS LLC", kind: isp}
+- {asn: 48347, name: "JSC Mediasoft ekspert", kind: isp-infra, peeringdb: "NSP", note: "PeeringDB info_type NSP (2026-12-06)"}
+- {asn: 48354, name: "CityLink Ltd", kind: isp}
+- {asn: 48366, name: "Inforoom Ltd.", kind: isp}
+- {asn: 48441, name: "Society with limited liability MagLAN", kind: isp}
+- {asn: 48503, name: "Mobile Telecom-Service (Tele2/Altel)", kind: isp, peeringdb: "NSP"}
+- {asn: 48541, name: "MTS PJSC", kind: isp}
+- {asn: 48612, name: "MTS PJSC", kind: isp}
+- {asn: 48642, name: "Joint stock company \"For\"", kind: isp-infra, peeringdb: "NSP", note: "PeeringDB info_type NSP (2026-12-06)"}
+- {asn: 48716, name: "PS Internet Company", kind: hosting, peeringdb: "Enterprise"}
+- {asn: 48781, name: "AVK-computer ltd", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 48822, name: "Universum bit Ltd.", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 48842, name: "FRIEND IT Ltd", kind: isp}
+- {asn: 48940, name: "Link Ltd.", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 49273, name: "COSCOM (Ucell)", kind: isp}
+- {asn: 49320, name: "Golitsyno Telecom Ltd", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 49325, name: "OOO SET", kind: isp}
+- {asn: 49368, name: "DomoLAN Ltd.", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 49403, name: "AVK-Wellcom Ltd.", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 49505, name: "Selectel", kind: hosting, peeringdb: "Content"}
+- {asn: 49617, name: "an individual's AS", kind: isp, person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 49718, name: "Nizhnevolzhskie Telecommunication Networks Real LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 49722, name: "SP Line Ltd", kind: isp}
+- {asn: 49724, name: "CJSC Vainah Telecom", kind: isp}
+- {asn: 49732, name: "Joint Stock Company Tyvasviazinform", kind: isp}
+- {asn: 49749, name: "VostokMediaSvyaz Ltd.", kind: isp}
+- {asn: 49779, name: "Joint-Stock Company Investpribor", kind: enterprise, note: "RIPE DB aut-num status ASSIGNED (an end user's AS); the holder is a joint-stock company (2026-12-06)"}
+- {asn: 49814, name: "TomGate LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 49816, name: "MTS PJSC", kind: isp}
+- {asn: 49925, name: "LLC South Networks", kind: isp}
 - {asn: 49929, name: "Federal State Autonomous Educational Institution of Higher Education \"National ", kind: unknown, state: true, note: "a federal state educational institution"}
-- {asn: 49954, name: "Progress Technology LLC", kind: residential-or-cpe}
-- {asn: 50048, name: "Andrey Chuenkov PE", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 50187, name: "BaikalWestCom Ltd", kind: residential-or-cpe}
-- {asn: 50223, name: "Alfa Telecom (MEGA)", kind: residential-or-cpe}
-- {asn: 50254, name: "Sky Engineering LLC", kind: residential-or-cpe}
-- {asn: 50265, name: "Invest Mobile LLC", kind: residential-or-cpe}
-- {asn: 50340, name: "Selectel", kind: hosting}
-- {asn: 50427, name: "Orion Telecom LLC", kind: residential-or-cpe}
-- {asn: 50482, name: "Kazakhtelecom", kind: residential-or-cpe}
-- {asn: 50512, name: "JSC \"ER-Telecom Holding\"", kind: residential-or-cpe}
-- {asn: 50538, name: "OOO \"Petrosvyaz\"", kind: residential-or-cpe}
-- {asn: 50577, name: "Intelsc Ltd.", kind: residential-or-cpe}
-- {asn: 50668, name: "Dialog-K LLC", kind: residential-or-cpe}
-- {asn: 50716, name: "Telecom.ru Ltd", kind: residential-or-cpe}
-- {asn: 50923, name: "Metroset Ltd.", kind: residential-or-cpe}
-- {asn: 51037, name: "Infoservice Ltd.", kind: residential-or-cpe}
-- {asn: 51200, name: "LLC Digital Dialogue-Nets", kind: residential-or-cpe}
+- {asn: 49954, name: "Progress Technology LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 50048, name: "an individual's AS", kind: isp, person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 50187, name: "BaikalWestCom Ltd", kind: isp}
+- {asn: 50223, name: "Alfa Telecom (MEGA)", kind: isp, peeringdb: "NSP"}
+- {asn: 50254, name: "Sky Engineering LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 50265, name: "Invest Mobile LLC", kind: isp}
+- {asn: 50340, name: "Selectel", kind: hosting, peeringdb: "Content"}
+- {asn: 50427, name: "Orion Telecom LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 50482, name: "Kazakhtelecom", kind: isp}
+- {asn: 50512, name: "JSC \"ER-Telecom Holding\"", kind: isp}
+- {asn: 50538, name: "OOO \"Petrosvyaz\"", kind: isp}
+- {asn: 50577, name: "Intelsc Ltd.", kind: isp, peeringdb: "NSP"}
+- {asn: 50668, name: "Dialog-K LLC", kind: isp}
+- {asn: 50716, name: "Telecom.ru Ltd", kind: isp}
+- {asn: 50923, name: "Metroset Ltd.", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 51037, name: "Infoservice Ltd.", kind: isp}
+- {asn: 51200, name: "LLC Digital Dialogue-Nets", kind: isp, peeringdb: "NSP"}
 - {asn: 51289, name: "SkyDNS Ltd", kind: hosting, note: "SkyDNS, a filtering DNS service"}
-- {asn: 51339, name: "'ARKTIKA GROUP' Ltd", kind: residential-or-cpe}
-- {asn: 51341, name: "Gigakom Sistems OOO", kind: residential-or-cpe}
+- {asn: 51339, name: "'ARKTIKA GROUP' Ltd", kind: isp}
+- {asn: 51341, name: "Gigakom Sistems OOO", kind: isp, peeringdb: "Cable/DSL/ISP"}
 - {asn: 51369, name: "LLC \"TRC FIORD\"", kind: isp-infra}
-- {asn: 51515, name: "Vega-Service, LLC", kind: residential-or-cpe}
-- {asn: 51579, name: "Korporatvniy partner Ltd", kind: residential-or-cpe}
-- {asn: 51592, name: "OOO Svift Telecom", kind: residential-or-cpe}
-- {asn: 51612, name: "Alfatel plus Ltd", kind: residential-or-cpe}
+- {asn: 51515, name: "Vega-Service, LLC", kind: isp, peeringdb: "NSP"}
+- {asn: 51579, name: "Korporatvniy partner Ltd", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 51592, name: "OOO Svift Telecom", kind: isp}
+- {asn: 51612, name: "Alfatel plus Ltd", kind: isp}
 - {asn: 51780, name: "FGBU VNIIKR", kind: unknown, state: true, note: "a federal state institution"}
-- {asn: 51819, name: "JSC \"ER-Telecom Holding\"", kind: residential-or-cpe}
-- {asn: 52008, name: "NesterTelecom LLC", kind: residential-or-cpe}
-- {asn: 52010, name: "Stavropol Communications LLC.", kind: residential-or-cpe}
+- {asn: 51819, name: "JSC \"ER-Telecom Holding\"", kind: isp}
+- {asn: 52008, name: "NesterTelecom LLC", kind: isp}
+- {asn: 52010, name: "Stavropol Communications LLC.", kind: isp}
 - {asn: 55992, name: "Beijing Qihu Technology Company Limited", kind: hosting, note: "Qihoo 360"}
-- {asn: 56340, name: "Grand Ltd", kind: residential-or-cpe}
-- {asn: 56493, name: "Dream Line OOO", kind: residential-or-cpe}
-- {asn: 56534, name: "Comfortel Ltd.", kind: residential-or-cpe}
-- {asn: 56689, name: "Elitel Telecom Group Ltd", kind: residential-or-cpe}
-- {asn: 56690, name: "VNET LLC", kind: residential-or-cpe}
-- {asn: 56694, name: "LLC Smart Ape", kind: residential-or-cpe}
-- {asn: 56702, name: "JOINT-STOCK COMPANY \"MOSCOW ENERGY COMMUNICATION NODE\"", kind: unknown, note: "an energy company"}
-- {asn: 56721, name: "Elektronniy Gorod Ltd.", kind: residential-or-cpe}
-- {asn: 56779, name: "OOO UJK \" Druzhba\"", kind: residential-or-cpe}
-- {asn: 56935, name: "Clinic of Aesthetic Medicine CJSC", kind: unknown, note: "a clinic"}
-- {asn: 57093, name: "Yalta-TV KOM Ltd.", kind: residential-or-cpe}
-- {asn: 57227, name: "Subnet LLC", kind: residential-or-cpe}
-- {asn: 57304, name: "RETN", kind: isp-infra}
-- {asn: 57456, name: "Intek-Mytischi LLC", kind: residential-or-cpe}
-- {asn: 57903, name: "Comfort XXI Century Ltd.", kind: residential-or-cpe}
-- {asn: 58000, name: "Nikita Sergienko", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 58048, name: "Bezheckaya Internet Company ltd.", kind: residential-or-cpe}
-- {asn: 58254, name: "Nano Telecom LLC", kind: residential-or-cpe}
-- {asn: 58314, name: "SvyazResurs-Kuban, LLC", kind: residential-or-cpe}
-- {asn: 58453, name: "China Mobile International (CMI)", kind: isp-infra}
-- {asn: 59533, name: "Lukyanov Evgeniy Vladimirovich PE", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 59574, name: "Limited Liability Company SKS Telecom", kind: residential-or-cpe}
-- {asn: 59591, name: "WIRENET LLC", kind: residential-or-cpe}
-- {asn: 59600, name: "United Communication Systems Tambov LLC", kind: residential-or-cpe}
-- {asn: 59665, name: "Ultra-Telecom LLC", kind: residential-or-cpe}
-- {asn: 59668, name: "Turon Media", kind: residential-or-cpe}
-- {asn: 59693, name: "Intronex Setevye Resheniya Ltd.", kind: residential-or-cpe}
+- {asn: 56340, name: "Grand Ltd", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 56493, name: "Dream Line OOO", kind: isp}
+- {asn: 56534, name: "Comfortel Ltd.", kind: isp, peeringdb: "NSP"}
+- {asn: 56689, name: "Elitel Telecom Group Ltd", kind: isp}
+- {asn: 56690, name: "VNET LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 56694, name: "LLC Smart Ape", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 56702, name: "JOINT-STOCK COMPANY \"MOSCOW ENERGY COMMUNICATION NODE\"", kind: enterprise, note: "RIPE DB aut-num descr: the enterprise of systems of automation and communication, branch of an energy company (2026-12-06)"}
+- {asn: 56721, name: "Elektronniy Gorod Ltd.", kind: isp}
+- {asn: 56779, name: "OOO UJK \" Druzhba\"", kind: isp}
+- {asn: 56935, name: "Clinic of Aesthetic Medicine CJSC", kind: enterprise, note: "RIPE DB aut-num as-name says a clinic; status ASSIGNED (an end user's AS) (2026-12-06)"}
+- {asn: 57093, name: "Yalta-TV KOM Ltd.", kind: isp}
+- {asn: 57227, name: "Subnet LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 57304, name: "RETN", kind: isp-infra, peeringdb: "NSP"}
+- {asn: 57456, name: "Intek-Mytischi LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 57903, name: "Comfort XXI Century Ltd.", kind: isp}
+- {asn: 58000, name: "an individual's AS", kind: isp, person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 58048, name: "Bezheckaya Internet Company ltd.", kind: isp}
+- {asn: 58254, name: "Nano Telecom LLC", kind: isp}
+- {asn: 58314, name: "SvyazResurs-Kuban, LLC", kind: isp}
+- {asn: 58453, name: "China Mobile International (CMI)", kind: isp-infra, peeringdb: "NSP"}
+- {asn: 59533, name: "an individual's AS", kind: isp, person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 59574, name: "Limited Liability Company SKS Telecom", kind: isp, peeringdb: "NSP"}
+- {asn: 59591, name: "WIRENET LLC", kind: isp}
+- {asn: 59600, name: "United Communication Systems Tambov LLC", kind: isp}
+- {asn: 59665, name: "Ultra-Telecom LLC", kind: isp}
+- {asn: 59668, name: "Turon Media", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 59693, name: "Intronex Setevye Resheniya Ltd.", kind: isp}
 - {asn: 59696, name: "Municipality of Krasnoyarsk City", kind: unknown, state: true, note: "a city administration"}
-- {asn: 59793, name: "Corporate Internet Service Provider LLC", kind: residential-or-cpe}
-- {asn: 60108, name: "Fusion Ltd.", kind: residential-or-cpe}
-- {asn: 60165, name: "Dialog Ltd.", kind: residential-or-cpe}
-- {asn: 60246, name: "Consumer Internet Cooperative PG-19", kind: residential-or-cpe}
-- {asn: 60490, name: "MTS PJSC", kind: residential-or-cpe}
-- {asn: 60510, name: "Victory Ltd.", kind: residential-or-cpe}
+- {asn: 59793, name: "Corporate Internet Service Provider LLC", kind: isp}
+- {asn: 60108, name: "Fusion Ltd.", kind: isp}
+- {asn: 60165, name: "Dialog Ltd.", kind: isp}
+- {asn: 60246, name: "Consumer Internet Cooperative PG-19", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 60490, name: "MTS PJSC", kind: isp}
+- {asn: 60510, name: "Victory Ltd.", kind: isp}
 - {asn: 60892, name: "JSC SYNTERRA MEDIA", kind: isp-infra, note: "backbone and business"}
-- {asn: 61121, name: "AO \"Teleradiocompany \"Odintsovo\"", kind: residential-or-cpe}
-- {asn: 61390, name: "Garant-G Ltd.", kind: residential-or-cpe}
-- {asn: 61399, name: "KG-IX", kind: isp-infra}
-- {asn: 62006, name: "Unecha Television Network Ltd.", kind: residential-or-cpe}
+- {asn: 61121, name: "AO \"Teleradiocompany \"Odintsovo\"", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 61390, name: "Garant-G Ltd.", kind: isp}
+- {asn: 61399, name: "KG-IX", kind: isp-infra, peeringdb: "Route Server"}
+- {asn: 62006, name: "Unecha Television Network Ltd.", kind: isp}
 - {asn: 62010, name: "3DATA LLC", kind: hosting}
-- {asn: 62429, name: "\"C.S.T\". Ltd.", kind: residential-or-cpe}
-- {asn: 64419, name: "Ecotel, Ltd.", kind: residential-or-cpe}
-- {asn: 132203, name: "Shenzhen Tencent Computer Systems Company Limited", kind: hosting, note: "Tencent Cloud"}
-- {asn: 137702, name: "China Telecom", kind: residential-or-cpe}
-- {asn: 196726, name: "Avianet Ltd", kind: residential-or-cpe}
-- {asn: 196798, name: "Mifril+ LLC", kind: residential-or-cpe}
-- {asn: 196949, name: "Natalia Sergeevna Filicheva", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 197078, name: "Yarnet Ltd", kind: residential-or-cpe}
-- {asn: 197204, name: "TeleMaks Ltd", kind: residential-or-cpe}
-- {asn: 197235, name: "JSC \"ER-Telecom Holding\"", kind: residential-or-cpe}
-- {asn: 197309, name: "RS-Media LLC", kind: residential-or-cpe}
-- {asn: 197499, name: "PE Pivovar Aleksej Nikolaevich", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 197556, name: "Kar-Tel (Beeline Kazakhstan)", kind: residential-or-cpe}
-- {asn: 197628, name: "Sudak-Net LLC", kind: residential-or-cpe}
-- {asn: 197632, name: "Liral-Telecom Ltd", kind: residential-or-cpe}
+- {asn: 62429, name: "\"C.S.T\". Ltd.", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 64419, name: "Ecotel, Ltd.", kind: isp}
+- {asn: 132203, name: "Shenzhen Tencent Computer Systems Company Limited", kind: hosting, peeringdb: "Content", note: "Tencent Cloud"}
+- {asn: 137702, name: "China Telecom", kind: isp}
+- {asn: 196726, name: "Avianet Ltd", kind: isp}
+- {asn: 196798, name: "Mifril+ LLC", kind: isp}
+- {asn: 196949, name: "an individual's AS", kind: isp, peeringdb: "Cable/DSL/ISP", person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 197078, name: "Yarnet Ltd", kind: isp}
+- {asn: 197204, name: "TeleMaks Ltd", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 197235, name: "JSC \"ER-Telecom Holding\"", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 197309, name: "RS-Media LLC", kind: isp}
+- {asn: 197499, name: "an individual's AS", kind: isp, person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 197556, name: "Kar-Tel (Beeline Kazakhstan)", kind: isp}
+- {asn: 197628, name: "Sudak-Net LLC", kind: isp}
+- {asn: 197632, name: "Liral-Telecom Ltd", kind: isp}
 - {asn: 197695, name: "REG.RU", kind: hosting}
-- {asn: 198610, name: "Beget", kind: hosting}
-- {asn: 198669, name: "KNET TELECOM Ltd", kind: residential-or-cpe}
+- {asn: 198610, name: "Beget", kind: hosting, peeringdb: "Enterprise"}
+- {asn: 198669, name: "KNET TELECOM Ltd", kind: isp, peeringdb: "NSP"}
 - {asn: 198770, name: "Virtual infrastructures Ltd.", kind: hosting}
-- {asn: 199020, name: "AVANT Ltd.", kind: residential-or-cpe}
-- {asn: 199833, name: "OOO SET", kind: residential-or-cpe}
+- {asn: 199020, name: "AVANT Ltd.", kind: isp}
+- {asn: 199833, name: "OOO SET", kind: isp}
 - {asn: 199945, name: "BILLING SOLUTION Ltd.", kind: unknown}
-- {asn: 200466, name: "TST OOO", kind: residential-or-cpe}
-- {asn: 200483, name: "\"Eneva\" Ltd", kind: residential-or-cpe}
-- {asn: 200590, name: "NLS Kazakhstan LLC", kind: hosting}
-- {asn: 200702, name: "Kazakov Viktor Aleksandrovich", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 200962, name: "LLC Citicom Systems", kind: residential-or-cpe}
-- {asn: 201123, name: "OOO SET", kind: residential-or-cpe}
-- {asn: 201767, name: "Uzbektelecom", kind: residential-or-cpe}
-- {asn: 201776, name: "Miranda-Media Ltd", kind: residential-or-cpe}
-- {asn: 201826, name: "LLC eratelecom company", kind: residential-or-cpe}
-- {asn: 202136, name: "\"A-Siti\" Limited Liability Company", kind: residential-or-cpe}
+- {asn: 200466, name: "TST OOO", kind: isp}
+- {asn: 200483, name: "\"Eneva\" Ltd", kind: isp}
+- {asn: 200590, name: "NLS Kazakhstan LLC", kind: hosting, peeringdb: "Cable/DSL/ISP"}
+- {asn: 200702, name: "an individual's AS", kind: isp, person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 200962, name: "LLC Citicom Systems", kind: isp}
+- {asn: 201123, name: "OOO SET", kind: isp}
+- {asn: 201767, name: "Uzbektelecom", kind: isp}
+- {asn: 201776, name: "Miranda-Media Ltd", kind: isp, peeringdb: "NSP"}
+- {asn: 201826, name: "LLC eratelecom company", kind: isp}
+- {asn: 202136, name: "\"A-Siti\" Limited Liability Company", kind: isp}
 - {asn: 202234, name: "Semantic LLC", kind: unknown}
 - {asn: 202342, name: "Federal State Budgetary Institution \"National Medical Research Center for Colop", kind: unknown, state: true, note: "a federal state medical institution"}
 - {asn: 202422, name: "G-Core Labs (Almaty)", kind: hosting}
-- {asn: 202619, name: "Dovecom LLC", kind: residential-or-cpe}
-- {asn: 202660, name: "Uzbektelecom", kind: residential-or-cpe}
-- {asn: 202700, name: "Aliev Zalim Khasanovich", kind: residential-or-cpe, note: "a private person's AS"}
-- {asn: 203344, name: "OOO TTKOM", kind: residential-or-cpe}
-- {asn: 203481, name: "AstanaMegatel Ltd.", kind: residential-or-cpe}
+- {asn: 202619, name: "Dovecom LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 202660, name: "Uzbektelecom", kind: isp}
+- {asn: 202700, name: "an individual's AS", kind: isp, person: true, note: "the holder is a natural person or an individual entrepreneur; the name is left out"}
+- {asn: 203344, name: "OOO TTKOM", kind: isp}
+- {asn: 203481, name: "AstanaMegatel Ltd.", kind: isp}
 - {asn: 203805, name: "Agentstvo ofisnyih tehnologiy INFOLINE Ltd.", kind: unknown}
-- {asn: 204144, name: "Comfort XXI Century Ltd.", kind: residential-or-cpe}
-- {asn: 204490, name: "Kontel LLC", kind: residential-or-cpe}
-- {asn: 204735, name: "Bobr-Telecom LLC", kind: residential-or-cpe}
-- {asn: 205784, name: "NV Telecom LLC", kind: residential-or-cpe}
-- {asn: 206026, name: "Kar-Tel (Beeline Kazakhstan)", kind: residential-or-cpe}
-- {asn: 207228, name: "Uplink Ltd.", kind: residential-or-cpe}
-- {asn: 207423, name: "STEIL-SOUTH LTD", kind: residential-or-cpe}
-- {asn: 207676, name: "Best Line Ltd.", kind: residential-or-cpe}
+- {asn: 204144, name: "Comfort XXI Century Ltd.", kind: isp}
+- {asn: 204490, name: "Kontel LLC", kind: isp}
+- {asn: 204735, name: "Bobr-Telecom LLC", kind: isp}
+- {asn: 205784, name: "NV Telecom LLC", kind: isp, peeringdb: "Cable/DSL/ISP"}
+- {asn: 206026, name: "Kar-Tel (Beeline Kazakhstan)", kind: isp}
+- {asn: 207228, name: "Uplink Ltd.", kind: isp}
+- {asn: 207423, name: "STEIL-SOUTH LTD", kind: isp}
+- {asn: 207676, name: "Best Line Ltd.", kind: isp}
 - {asn: 207966, name: "AO State Technical Service (Kazakhstan)", kind: unknown, state: true, note: "a state body"}
 - {asn: 208397, name: "INFOSTROY LLC", kind: unknown}
-- {asn: 208413, name: "RubyNet LLC", kind: residential-or-cpe}
-- {asn: 209219, name: "LLC Daginfonet", kind: residential-or-cpe}
+- {asn: 208413, name: "RubyNet LLC", kind: isp}
+- {asn: 209219, name: "LLC Daginfonet", kind: isp}
 - {asn: 209974, name: "ITGLOBAL.COM RUS Ltd", kind: hosting}
-- {asn: 210079, name: "EuroByte LLC", kind: hosting}
-- {asn: 211291, name: "Tulun-TeleCom Ltd", kind: residential-or-cpe}
-- {asn: 211883, name: "LLC TRILAN", kind: residential-or-cpe}
-- {asn: 212999, name: "TOO Kainar-Media", kind: residential-or-cpe}
+- {asn: 210079, name: "EuroByte LLC", kind: hosting, peeringdb: "Content"}
+- {asn: 211291, name: "Tulun-TeleCom Ltd", kind: isp}
+- {asn: 211883, name: "LLC TRILAN", kind: isp}
+- {asn: 212999, name: "TOO Kainar-Media", kind: isp, peeringdb: "Cable/DSL/ISP"}
 - {asn: 215182, name: "Avelacom Business Ltd.", kind: isp-infra, note: "business and transit"}

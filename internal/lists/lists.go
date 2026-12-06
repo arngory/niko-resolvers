@@ -56,8 +56,12 @@ type Resolver struct {
 	Endpoints []Endpoint `yaml:"endpoints"`
 	Access    string     `yaml:"access"`
 	Filtering string     `yaml:"filtering"`
-	Sources   []Source   `yaml:"sources"`
-	Notes     string     `yaml:"notes,omitempty"`
+	// Tier is where a client ranks the entry: isp (a provider's resolver for its subscribers or the public), national
+	// (a country's own public service such as Yandex or NSDI) or global (anycast). Proposed 2026-12-06 (docs/RELEASES.md
+	// §2.4), to be agreed with the client.
+	Tier    string   `yaml:"tier"`
+	Sources []Source `yaml:"sources"`
+	Notes   string   `yaml:"notes,omitempty"`
 }
 
 // Endpoint is one way to reach a resolver: exactly one of UDP, TCP, TLS (DoT) and HTTPS (DoH).
@@ -106,12 +110,30 @@ type Draft struct {
 	Address string `yaml:"address"`
 	ASN     int    `yaml:"asn"`
 	ASOrg   string `yaml:"as_org"`
-	// Kind is what the AS is, from data/as-kinds.yaml: isp-infra, hosting or unknown (residential-or-cpe never
-	// gets into a draft).
-	Kind   string      `yaml:"kind"`
-	Status string      `yaml:"status"`
-	Source DraftSource `yaml:"source"`
-	Notes  string      `yaml:"notes,omitempty"`
+	// Class is what the address is, by the evidence below: isp-resolver, isp-infra, business, hosting or unknown. cpe
+	// (a natural person's subscriber line) never gets into a draft. The AS's kind in data/as-kinds.yaml is a hint
+	// for a maintainer and never decides a class.
+	Class string `yaml:"class"`
+	// Evidence is what a public registry, a PTR record or the AS table says that puts the address in its class;
+	// quoted as it is. Any class but unknown needs some.
+	Evidence []Evidence  `yaml:"evidence,omitempty"`
+	Status   string      `yaml:"status"`
+	Source   DraftSource `yaml:"source"`
+	Notes    string      `yaml:"notes,omitempty"`
+}
+
+// Evidence is one fact behind a draft's class.
+type Evidence struct {
+	// Source is where it was read: ripe-db (a RIPE Database inetnum, by RIPEstat), apnic-rdap, ipinfo (its PTR or
+	// org), peeringdb, or as-kinds (data/as-kinds.yaml).
+	Source string `yaml:"source"`
+	// Field is what was read: netname, descr, status, inetnum, ptr, org, info_type, kind...
+	Field string `yaml:"field"`
+	// Value is the registry's own text. A registry's natural person's name is never copied: it is written as
+	// "registry: assigned to a private person".
+	Value string `yaml:"value"`
+	// Date is the day it was read, YYYY-MM-DD.
+	Date string `yaml:"date"`
 }
 
 // DraftSource is the scanner's list the address was read from.
@@ -131,16 +153,27 @@ type ASKind struct {
 	Name string `yaml:"name"`
 	Kind string `yaml:"kind"`
 	// State marks a network run by a state body: none of its addresses goes into a draft.
-	State bool   `yaml:"state,omitempty"`
-	Note  string `yaml:"note,omitempty"`
+	State bool `yaml:"state,omitempty"`
+	// PeeringDB is the network's info_type there (NSP, Cable/DSL/ISP, Content, Enterprise...), when it is listed.
+	PeeringDB string `yaml:"peeringdb,omitempty"`
+	// Person marks an AS whose holder is a natural person or an individual entrepreneur: the name is left out.
+	Person bool   `yaml:"person,omitempty"`
+	Note   string `yaml:"note,omitempty"`
 }
 
 var (
 	accessKinds    = []string{"public", "customers", "unknown"}
 	filteringKinds = []string{"none", "blocklist-state", "malware", "ads", "family", "rewrites", "unknown"}
 	sourceKinds    = []string{"first-hand", "operator-doc", "secondhand"}
-	asKinds        = []string{"isp-infra", "hosting", "residential-or-cpe", "unknown"}
-	draftKinds     = []string{"isp-infra", "hosting", "unknown"}
+	// asKinds are the kinds of a network in data/as-kinds.yaml: a hint, never a reason to drop an address
+	asKinds   = []string{"isp", "isp-infra", "hosting", "enterprise", "unknown"}
+	tierKinds = []string{"isp", "national", "global"}
+	// peeringDBTypes are the info_type values PeeringDB uses
+	peeringDBTypes = []string{"NSP", "Content", "Cable/DSL/ISP", "Enterprise", "Educational/Research", "Non-Profit",
+		"Route Server", "Network Services", "Route Collector", "Government"}
+	draftClass = []string{"isp-resolver", "isp-infra", "business", "hosting", "unknown"}
+	// evidenceSources are where evidence is read from
+	evidenceSources = []string{"ripe-db", "apnic-rdap", "ipinfo", "peeringdb", "as-kinds"}
 
 	idRe       = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 	ccRe       = regexp.MustCompile(`^[a-z]{2}$`)
@@ -335,6 +368,12 @@ func checkASKinds(kinds []ASKind, out map[int]ASKind) []error {
 		if !slices.Contains(asKinds, k.Kind) {
 			errs = append(errs, fmt.Errorf("%s: kind %q is not one of %v", at, k.Kind, asKinds))
 		}
+		if !k.Person && patronymicRe.MatchString(k.Name) {
+			errs = append(errs, fmt.Errorf("%s: the name looks like a natural person's: person: true, and the name left out", at))
+		}
+		if k.PeeringDB != "" && !slices.Contains(peeringDBTypes, k.PeeringDB) {
+			errs = append(errs, fmt.Errorf("%s: peeringdb %q is not one of PeeringDB's info types %v", at, k.PeeringDB, peeringDBTypes))
+		}
 		if i > 0 && kinds[i-1].ASN >= k.ASN {
 			errs = append(errs, fmt.Errorf("%s: entries go by AS number, ascending", at))
 		}
@@ -426,6 +465,12 @@ func checkFile(name string, f *File) []error {
 		}
 		if !slices.Contains(filteringKinds, r.Filtering) {
 			bad("%s: filtering %q is not one of %v", at, r.Filtering, filteringKinds)
+		}
+		switch {
+		case !slices.Contains(tierKinds, r.Tier):
+			bad("%s: tier %q is not one of %v", at, r.Tier, tierKinds)
+		case (name == Global) != (r.Tier == "global"):
+			bad("%s: tier %q: an entry is global exactly when it is in global/resolvers.yaml", at, r.Tier)
 		}
 		if len(r.Sources) == 0 {
 			bad("%s: no sources: every entry needs at least one", at)
@@ -649,21 +694,24 @@ func checkDrafts(cc string, f *DraftFile, kinds map[int]ASKind) []error {
 		if d.Status != "draft" {
 			bad("%s: status must be draft", at)
 		}
-		if !slices.Contains(draftKinds, d.Kind) {
-			bad("%s: kind %q: a draft is one of %v (residential-or-cpe stays out)", at, d.Kind, draftKinds)
+		switch {
+		case d.Class == "cpe":
+			bad("%s: class cpe (a natural person's subscriber line) is never listed, not even as a draft", at)
+		case !slices.Contains(draftClass, d.Class):
+			bad("%s: class %q: a draft is one of %v", at, d.Class, draftClass)
+		case d.Class != "unknown" && len(d.Evidence) == 0:
+			bad("%s: class %s needs evidence; with none the class is unknown", at, d.Class)
+		}
+		for j, e := range d.Evidence {
+			for _, err := range checkEvidence(e) {
+				bad("%s, evidence %d: %v", at, j+1, err)
+			}
 		}
 		if d.ASN <= 0 {
 			bad("%s: asn must be positive", at)
 		}
-		if k, ok := kinds[d.ASN]; ok {
-			if k.State {
-				bad("%s: AS%d is run by a state body: its resolvers stay out of the drafts", at, d.ASN)
-			}
-			if k.Kind != d.Kind {
-				bad("%s: kind %q, but data/as-kinds.yaml says AS%d is %q", at, d.Kind, d.ASN, k.Kind)
-			}
-		} else if d.Kind != "unknown" {
-			bad("%s: AS%d is not in data/as-kinds.yaml, so its kind is unknown", at, d.ASN)
+		if k, ok := kinds[d.ASN]; ok && k.State {
+			bad("%s: AS%d is run by a state body: its resolvers stay out of the drafts", at, d.ASN)
 		}
 		if d.Source.Type != "scanner" {
 			bad("%s: source.type must be scanner", at)
@@ -677,6 +725,32 @@ func checkDrafts(cc string, f *DraftFile, kinds map[int]ASKind) []error {
 		if err := checkDate(d.Source.Seen); err != nil {
 			bad("%s: source.seen: %v", at, err)
 		}
+	}
+	return errs
+}
+
+// privatePerson is the one text an evidence value may have for a natural person's assignment.
+const privatePerson = "registry: assigned to a private person"
+
+// patronymicRe is a Russian patronymic, the surest sign of a person's full name in a registry's text.
+var patronymicRe = regexp.MustCompile(`(?i)\p{L}(ovich|evich|ovna|evna|ichna|ович|евич|овна|евна|ична|ьич)(\P{L}|$)`)
+
+func checkEvidence(e Evidence) []error {
+	var errs []error
+	if !slices.Contains(evidenceSources, e.Source) {
+		errs = append(errs, fmt.Errorf("source %q is not one of %v", e.Source, evidenceSources))
+	}
+	if strings.TrimSpace(e.Field) == "" || strings.TrimSpace(e.Value) == "" {
+		errs = append(errs, errors.New("field and value are both needed"))
+	}
+	if len(e.Value) > 300 {
+		errs = append(errs, errors.New("value is over 300 bytes: quote the line that matters"))
+	}
+	if e.Value != privatePerson && patronymicRe.MatchString(e.Value) {
+		errs = append(errs, fmt.Errorf("value looks like a natural person's name: write %q instead", privatePerson))
+	}
+	if err := checkDate(e.Date); err != nil {
+		errs = append(errs, fmt.Errorf("date: %v", err))
 	}
 	return errs
 }

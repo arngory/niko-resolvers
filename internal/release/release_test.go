@@ -25,6 +25,7 @@ func entry(id, access, n string) string {
       - udp: 192.0.2.` + n + `
     access: ` + access + `
     filtering: none
+    tier: isp
     sources:
       - url: https://example.test/` + id + `
         kind: operator-doc
@@ -80,6 +81,7 @@ func fixture(t *testing.T, ru string) string {
         ip: 203.0.113.56
     access: public
     filtering: malware
+    tier: global
     sources:
       - url: https://example.test/g
         kind: operator-doc
@@ -93,7 +95,9 @@ resolvers:
     address: "198.51.100.1"
     asn: 64501
     as_org: Example Hosting
-    kind: hosting
+    class: hosting
+    evidence:
+      - {source: as-kinds, field: kind, value: hosting, date: 2026-12-01}
     status: draft
     source:
       type: scanner
@@ -220,6 +224,13 @@ func TestBuildTakesAndLeaves(t *testing.T) {
 		t.Errorf("also kz %v: only entries in the release", a)
 	}
 
+	// tier is carried as the lists have it, in the sorted order of an entry's keys (after operator)
+	if d.Resolvers[0].Tier != "global" || d.Resolvers[2].Tier != "isp" {
+		t.Errorf("tiers %q, %q", d.Resolvers[0].Tier, d.Resolvers[2].Tier)
+	}
+	if !strings.Contains(string(b), `"operator":"Example Global","tier":"global"}`) {
+		t.Error("tier does not follow operator in the canonical JSON")
+	}
 	g := d.Resolvers[0]
 	if len(g.Measurements) != 2 || g.Measurements[0].Date != "2026-12-04" || g.Measurements[0].Vantage.Country != "kz" {
 		t.Fatalf("global/g's measurements, newest first: %+v", g.Measurements)

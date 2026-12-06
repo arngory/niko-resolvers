@@ -28,6 +28,7 @@ resolvers:
       - udp: 2a0c:a9c7:9::1
     access: public
     filtering: blocklist-state
+    tier: national
     sources:
       - url: https://meduza.io/cards/my-uzhe-rasskazyvali-o-nekotoryh-metodah-obhoda-belyh-spiskov-vot-esche-odin-ot-roskomnadzora-chto
         kind: secondhand
@@ -57,6 +58,7 @@ resolvers:
       - udp: 195.208.7.1
     access: unknown
     filtering: blocklist-state
+    tier: national
     sources:
       - url: https://github.com/net4people/bbs/issues/580
         kind: secondhand
@@ -78,6 +80,7 @@ resolvers:
       - udp: 2001:6d0:d6::2001
     access: public
     filtering: blocklist-state
+    tier: national
     sources:
       - url: https://kb.msk-ix.ru/public/dns-server/
         kind: operator-doc
@@ -108,6 +111,7 @@ resolvers:
         note: answers over HTTP/2 only (raycontrol measurement 2026-12-05, not published)
     access: public
     filtering: none
+    tier: national
     sources:
       - url: https://dns.yandex.ru/
         kind: operator-doc
@@ -145,6 +149,7 @@ resolvers:
       - tcp: 213.87.2.89
     access: customers
     filtering: unknown
+    tier: isp
     sources: &mts-doc
       - url: https://support.mts.ru/mts_fiksirovannaya_svyaz/nastroika-i-diagnostika-provodnogo-interneta-ili-telefonii-dlya-biznesa/adres-dns-dlya-nastroiki-provodnogo-biznes-interneta
         kind: operator-doc
@@ -164,6 +169,7 @@ resolvers:
       - tcp: 213.87.74.5
     access: customers
     filtering: unknown
+    tier: isp
     sources: *mts-doc
     notes: *mts-notes
 
@@ -178,6 +184,7 @@ resolvers:
       - tcp: 195.34.32.116
     access: customers
     filtering: unknown
+    tier: isp
     sources: *mts-doc
     notes: *mts-notes
 
@@ -192,6 +199,7 @@ resolvers:
       - tcp: 213.87.99.100
     access: customers
     filtering: unknown
+    tier: isp
     sources: *mts-doc
     notes: *mts-notes
 
@@ -206,6 +214,7 @@ resolvers:
       - tcp: 213.87.211.20
     access: customers
     filtering: unknown
+    tier: isp
     sources: *mts-doc
     notes: *mts-notes
 
@@ -220,6 +229,7 @@ resolvers:
       - tcp: 178.155.7.17
     access: customers
     filtering: unknown
+    tier: isp
     sources: *mts-doc
     notes: *mts-notes
 
@@ -233,6 +243,7 @@ resolvers:
         note: TCP 53 open under restrictions (Friskes)
     access: customers
     filtering: unknown
+    tier: isp
     sources:
       - url: https://habr.com/ru/articles/1027276/
         kind: first-hand
@@ -260,8 +271,10 @@ excluded:
   - name: Beeline and Rostelecom addresses from blogs and third-party lists
     reason: no source to cite; two of the "Beeline" ones are MTS's (AS8359)
   - name: resolvers in VK Cloud found with Censys, ranges from ntc.party posts, public-dns.info and wirewiki lists
-    reason: found by scanners; wirewiki's terms forbid scraping its pages, public-dns.info did not answer, the VK Cloud addresses were not published; those of trickest/resolvers outside access networks and state bodies are in draft-scanned.yaml
+    reason: found by scanners; wirewiki's terms forbid scraping its pages, public-dns.info did not answer, the VK Cloud addresses were not published; those of trickest/resolvers that are neither a state body's nor a natural person's subscriber line are in draft-scanned.yaml
   - name: open resolvers of state bodies in trickest/resolvers (universities, research and medical institutes, city administrations)
     reason: run by state bodies; left out even of the drafts
+  - name: open resolvers of trickest/resolvers with evidence of a natural person's subscriber line
+    reason: by the PTR of a dynamic or broadband pool, or an inetnum of a private person (README «Draft lists»); counted there, not listed
   - name: Yandex on port 1253
     reason: only in a Keenetic example, not documented

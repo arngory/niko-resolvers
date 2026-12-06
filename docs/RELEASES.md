@@ -136,7 +136,7 @@ strict decoder (niko-routes `internal/strictjson`); this repository has no refus
 ### 2.4. `resolvers.json`
 
 ```json
-{"also":{"kz":["global/quad9","ru/yandex-basic"]},"resolvers":[{"asn":[13238],"country":"ru","endpoints":[{"port":53,"transport":"udp","v4":["77.88.8.1","77.88.8.8"],"v6":["2a02:6b8::feed:ff"]}],"filtering":"none","id":"yandex-basic","measurements":[{"date":"2026-12-05","dnstt":true,"probe_small":true,"rate_qps":20,"throttled":false,"udp":true,"vantage":{"asn":64500,"country":"ru","kind":"mobile"}}],"operator":"Yandex DNS, Basic mode"}],"v":1}
+{"also":{"kz":["global/quad9","ru/yandex-basic"]},"resolvers":[{"asn":[13238],"country":"ru","endpoints":[{"port":53,"transport":"udp","v4":["77.88.8.1","77.88.8.8"],"v6":["2a02:6b8::feed:ff"]}],"filtering":"none","id":"yandex-basic","measurements":[{"date":"2026-12-05","dnstt":true,"probe_small":true,"rate_qps":20,"throttled":false,"udp":true,"vantage":{"asn":64500,"country":"ru","kind":"mobile"}}],"operator":"Yandex DNS, Basic mode","tier":"national"}],"v":1}
 ```
 
 (An example of the form, not a measurement.)
@@ -158,6 +158,20 @@ An entry:
 | `id` | string | the entry's id, unique within its `country` |
 | `measurements` | array of objects, always, newest first (§4) | per-vantage summaries, at most 16 |
 | `operator` | string | the operator's name, for display |
+| `tier` | string, optional | **proposed 2026-12-06, to be agreed with the client.** Where a client ranks the entry: `isp`, `national` or `global` (below). A reader that does not know the key ignores it (§2.2); one that meets another value ranks the entry last |
+
+`tier` says who runs the service in relation to the user. It is the entry's own, from the YAML's `tier`, not
+derived from `country`:
+
+| `tier` | What | Examples |
+|---|---|---|
+| `isp` | a provider's resolver for its subscribers or for the public | MTS's business resolvers, MegaFon's, China Telecom Shanghai's |
+| `national` | a country's own public service, not tied to one provider | Yandex DNS, NSDI, MSK-IX; AliDNS, DNSPod, 114DNS |
+| `global` | an international service, mostly anycast; the entries of `global/resolvers.yaml` and only those | Google, Cloudflare, Quad9 |
+
+The client orders by it (§7): the network's own resolvers first, then `isp` entries of the same country, then
+`national`, then `global`. The build copies the YAML's value and checks the pairing (an entry is `global` exactly
+when it is in the global list); it does not rank.
 
 An endpoint:
 
@@ -434,6 +448,9 @@ Niko's three engines take resolvers differently (checked in Niko's code, 2026-12
   hardcoded per-country map, behind them.
 - The country is, in this order, Android's `networkCountryIso`, then `simCountryIso`, then the device locale's
   country, then `global`. Entries of that country come first, then its `also`, then `global`.
+- **Proposed 2026-12-06, to be agreed with the client:** with `tier` (§2.4) the order is the network's own resolvers
+  (DHCP, PCO), then the country's `isp` entries, then its `national` entries, then `global` ones; within a tier the
+  measurements rank as below. `also` entries keep their own `tier`. A release with no `tier` is ranked as before.
 - The client keeps its hardcoded map for a country until a release has entries for that country.
 - Ranking uses the measurements' vantage `kind` (a `mobile` summary from the same country weighs most for a mobile
   network) and the rate (a higher throttling point, or "not reached" at a higher rate, ranks higher). Entries of
@@ -524,6 +541,8 @@ Where the design of 2026-12-05 left a point open or met the repository's format:
 - `max_answer` counts TXT bytes, not the whole DNS message.
 - The tunnel sessions' file is YAML written by hand: nrcheck runs no tunnel.
 - The pace caps of §4.3 (50 queries a second, 15 minutes) are this document's choice; the owner may lower them.
+- `tier` (proposed 2026-12-06, to be agreed with the client) is optional in the release and required in the YAML, so
+  a maintainer cannot forget it. It is additive: a v1 reader ignores the key, so the format stays `v: 1`.
 - `vantage.project` marks the project's own vantage points, so a client can see why an entry passed §4.2.
 - Measurements from unregistered vantage points (or not matching the registry) are left out of releases entirely,
   not only out of the threshold, so a self-asserted measurement cannot change a client's ranking either.

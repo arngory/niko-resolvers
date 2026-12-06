@@ -23,6 +23,7 @@ resolvers:
         note: blocked in Russia by SNI and in China (2026)
     access: public
     filtering: none
+    tier: global
     sources:
       - url: https://developers.google.com/speed/public-dns/docs/using
         kind: operator-doc
@@ -67,6 +68,7 @@ resolvers:
         note: blocked by SNI in Russia (2026-08) and in China
     access: public
     filtering: none
+    tier: global
     sources:
       - url: https://developers.cloudflare.com/1.1.1.1/ip-addresses/
         kind: operator-doc
@@ -103,6 +105,7 @@ resolvers:
         note: blocked by SNI in Russia since 2026-08-21
     access: public
     filtering: malware
+    tier: global
     sources:
       - url: https://quad9.net/service/service-addresses-and-features/
         kind: operator-doc
@@ -130,6 +133,7 @@ resolvers:
       - udp: 2a03:90c0:9992::1
     access: public
     filtering: none
+    tier: global
     sources:
       - url: https://gcore.com/public-dns
         kind: operator-doc
@@ -149,6 +153,7 @@ resolvers:
       - https: https://anycast.uncensoreddns.org/dns-query
     access: public
     filtering: none
+    tier: global
     sources: &uncensored
       - url: https://blog.uncensoreddns.org/
         kind: operator-doc
@@ -168,6 +173,7 @@ resolvers:
       - https: https://unicast.uncensoreddns.org/dns-query
     access: public
     filtering: none
+    tier: global
     sources: *uncensored
 
   - id: cznic-odvr
@@ -185,6 +191,7 @@ resolvers:
       - https: https://odvr.nic.cz/dns-query
     access: public
     filtering: none
+    tier: global
     sources:
       - url: https://www.nic.cz/odvr/
         kind: operator-doc
@@ -204,6 +211,7 @@ resolvers:
       - udp: 2001:1608:10:25::9249:d69b
     access: public
     filtering: none
+    tier: global
     sources:
       - url: https://dns.watch/
         kind: operator-doc
@@ -230,6 +238,7 @@ resolvers:
       - https: https://dns.digitale-gesellschaft.ch/dns-query
     access: public
     filtering: none
+    tier: global
     sources:
       - url: https://www.digitale-gesellschaft.ch/dns/
         kind: operator-doc
@@ -249,6 +258,7 @@ resolvers:
         note: by address, for where the name is blocked
     access: public
     filtering: unknown
+    tier: global
     sources:
       - url: https://meta.wikimedia.org/wiki/Wikimedia_DNS
         kind: operator-doc

@@ -442,7 +442,7 @@ func cmdList(args []string, w io.Writer) error {
 		for _, cc := range names {
 			if df, ok := repo.Drafts[cc]; ok {
 				for _, d := range df.Resolvers {
-					fmt.Fprintf(w, "%s-draft\t%s\t%s\tAS%d %s\t%s\n", cc, d.ID, d.Kind, d.ASN, d.ASOrg, d.Address)
+					fmt.Fprintf(w, "%s-draft\t%s\t%s\tAS%d %s\t%s\n", cc, d.ID, d.Class, d.ASN, d.ASOrg, d.Address)
 				}
 			}
 		}

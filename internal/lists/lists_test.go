@@ -22,6 +22,7 @@ const goodEntry = `
       - https: https://doh.example.test/dns-query
     access: public
     filtering: none
+    tier: isp
     sources:
       - url: https://example.test/page
         kind: operator-doc
@@ -34,7 +35,10 @@ const goodDraft = `
     address: "198.51.100.1"
     asn: 64501
     as_org: Example Hosting
-    kind: hosting
+    class: hosting
+    evidence:
+      - {source: as-kinds, field: kind, value: hosting, date: 2026-12-05}
+      - {source: ripe-db, field: netname, value: EXAMPLE-HOSTING, date: 2026-12-05}
     status: draft
     source:
       type: scanner
@@ -49,7 +53,8 @@ const kinds = `
   kind: hosting
 - asn: 64502
   name: Example Broadband
-  kind: residential-or-cpe
+  kind: isp
+  peeringdb: Cable/DSL/ISP
 - asn: 64503
   name: Example State
   kind: unknown
@@ -105,6 +110,9 @@ func TestBadEntries(t *testing.T) {
 `, "    sources: []\n", "no sources"},
 		{"bad access", "access: public", "access: everyone", "access"},
 		{"bad filtering", "filtering: none", "filtering: some", "filtering"},
+		{"no tier", "    tier: isp\n", "", "tier"},
+		{"bad tier", "tier: isp", "tier: local", "tier"},
+		{"global tier in a country", "tier: isp", "tier: global", "exactly when it is in global"},
 		{"bad source kind", "kind: operator-doc", "kind: rumour", "kind"},
 		{"source date in the future", "checked: 2026-12-01", "checked: 2099-01-01", "future"},
 		{"source not a URL", "url: https://example.test/page", "url: a friend", "not a web address"},
@@ -142,10 +150,16 @@ func TestBadEntries(t *testing.T) {
 
 func TestBadDrafts(t *testing.T) {
 	for _, tc := range []struct{ name, from, to, want string }{
-		{"residential", "asn: 64501\n    as_org: Example Hosting\n    kind: hosting", "asn: 64502\n    as_org: Example Broadband\n    kind: residential-or-cpe", "residential-or-cpe stays out"},
-		{"state", "asn: 64501\n    as_org: Example Hosting\n    kind: hosting", "asn: 64503\n    as_org: Example State\n    kind: unknown", "state body"},
-		{"kind against the table", "kind: hosting", "kind: isp-infra", "data/as-kinds.yaml says"},
-		{"AS not in the table", "asn: 64501", "asn: 64599", "is not in data/as-kinds.yaml"},
+		{"cpe", "class: hosting", "class: cpe", "never listed"},
+		{"no class", "class: hosting", "class: router", "a draft is one of"},
+		{"state", "asn: 64501\n    as_org: Example Hosting", "asn: 64503\n    as_org: Example State", "state body"},
+		{"no evidence", "    evidence:\n      - {source: as-kinds, field: kind, value: hosting, date: 2026-12-05}\n      - {source: ripe-db, field: netname, value: EXAMPLE-HOSTING, date: 2026-12-05}\n", "", "needs evidence"},
+		{"evidence source", "source: as-kinds", "source: rumour", "source"},
+		{"evidence date", "date: 2026-12-05}\n      - {source: ripe-db", "date: 2026-13-05}\n      - {source: ripe-db", "date"},
+		{"evidence empty", "value: hosting,", "value: '',", "both needed"},
+		{"a person's name", "value: EXAMPLE-HOSTING", "value: Ivan Petrovich Sidorov", "natural person"},
+		{"a person's name in Russian", "value: EXAMPLE-HOSTING", "value: Сидоров Пётр Иванович", "natural person"},
+		{"the old kind", "class: hosting", "class: hosting\n    kind: hosting", "field kind not found"},
 		{"not a draft", "    status: draft", "    status: curated", "status must be draft"},
 		{"no scanner", "type: scanner", "type: friend", "source.type"},
 		{"subnet", `address: "198.51.100.1"`, `address: "198.51.100.0/24"`, "no subnet"},
@@ -224,5 +238,28 @@ func TestVantages(t *testing.T) {
 		case want != "" && (err == nil || !strings.Contains(err.Error(), want)):
 			t.Errorf("%q: err %v, want %q", body, err, want)
 		}
+	}
+}
+
+// An AS table line may carry PeeringDB's info type, and never a kind that drops addresses.
+func TestASKinds(t *testing.T) {
+	for want, kinds := range map[string]string{
+		"residential-or-cpe": "- {asn: 64502, name: X, kind: residential-or-cpe}\n",
+		"peeringdb":          "- {asn: 64502, name: X, kind: isp, peeringdb: Fiber}\n",
+	} {
+		root := writeRepo(t, goodEntry, "")
+		os.WriteFile(filepath.Join(root, "data", "as-kinds.yaml"), []byte(kinds), 0o644)
+		if _, err := Load(root); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err %v", want, err)
+		}
+	}
+}
+
+// A draft in an access provider's AS is listed when nothing says it is a natural person's line.
+func TestDraftInISP(t *testing.T) {
+	d := strings.Replace(goodDraft, "asn: 64501\n    as_org: Example Hosting", "asn: 64502\n    as_org: Example Broadband", 1)
+	d = strings.Replace(d, "class: hosting", "class: unknown", 1)
+	if _, err := Load(writeRepo(t, goodEntry, d)); err != nil {
+		t.Fatal(err)
 	}
 }
