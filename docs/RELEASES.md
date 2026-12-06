@@ -303,8 +303,9 @@ An entry is in a release when all of these hold:
 - its kept summaries include an OK one from a project vantage point, or OK ones from **two registered vantage points
   with different contributors and different ASes** (§5).
 
-**No entry has a measurement yet (2026-12-05), so a build today gives an empty list**:
-`{"also":{},"resolvers":[],"v":1}`. Niko keeps its hardcoded map until a release has entries for a country.
+**As of 2026-12-06 six entries qualify**, all from the project's `ru-hosting-1` vantage point (tunnel sessions of
+2026-12-05): `global/cloudflare`, `global/google`, `global/quad9`, `ru/msk-ix`, `ru/nsdi`, `ru/yandex-basic`. Niko keeps its
+hardcoded map for a country until a release has entries for it.
 
 ### 4.3. Measuring a rate
 

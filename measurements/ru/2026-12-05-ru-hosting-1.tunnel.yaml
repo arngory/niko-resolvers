@@ -138,3 +138,24 @@ sessions:
     minutes: 3
     rate_qps: 18
     note: "page in 1.8 s; 1 MB in 138 s (0.06 Mbit/s); relay cap 18 q/s; all answered; largest answer 1225 B"
+  - entry: ru/yandex-basic
+    endpoint: tcp://77.88.8.1:53
+    engine: dnstt
+    ok: true
+    minutes: 2
+    rate_qps: 18
+    note: "page in 1.7 s; 1 MB in 100 s (0.08 Mbit/s); relay cap 18 q/s; all answered; largest answer 1214 B; started 2026-12-06 00:03 UTC"
+  - entry: ru/msk-ix
+    endpoint: udp://62.76.76.62:53
+    engine: dnstt
+    ok: true
+    minutes: 3
+    rate_qps: 18
+    note: "page in 2.7 s; 1 MB in 147 s (0.05 Mbit/s); relay cap 18 q/s; all answered; largest answer 1230 B; started 2026-12-06 00:08 UTC"
+  - entry: ru/msk-ix
+    endpoint: udp://62.76.76.62:53
+    engine: slipstream
+    ok: true
+    minutes: 2
+    rate_qps: 18
+    note: "page in 2.4 s; 1 MB in 73 s (0.11 Mbit/s); relay cap 18 q/s; all answered; largest answer 1197 B; started 2026-12-06 00:29 UTC"
