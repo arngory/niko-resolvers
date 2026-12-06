@@ -169,7 +169,7 @@ An entry:
 | `id` | string | the entry's id, unique within its `country` |
 | `measurements` | array of objects, always, newest first (§4) | per-vantage summaries, at most 16 |
 | `operator` | string | the operator's name, for display |
-| `tier` | string, optional | **proposed 2026-12-06, to be agreed with the client.** Where a client ranks the entry: `isp`, `national` or `global` (below). A reader that does not know the key ignores it (§2.2); one that meets another value ranks the entry last |
+| `tier` | string, optional | Agreed with the client 2026-12-06. Where a client ranks the entry: `isp`, `national` or `global` (below). A reader that does not know the key ignores it (§2.2); one that meets another value ranks the entry last |
 
 `tier` says who runs the service in relation to the user. It is the entry's own, from the YAML's `tier`, not
 derived from `country`:
@@ -469,11 +469,16 @@ Niko's three engines take resolvers differently (checked in Niko's code, 2026-12
 
 - The network's own resolvers (DHCP or PCO, and Android's Private DNS) are tried first. A release replaces only Niko's
   hardcoded per-country map, behind them.
-- The country is, in this order, Android's `networkCountryIso`, then `simCountryIso`, then the device locale's
-  country, then `global`. Entries of that country come first, then its `also`, then `global`.
-- **Proposed 2026-12-06, to be agreed with the client:** with `tier` (§2.4) the order is the network's own resolvers
-  (DHCP, PCO), then the country's `isp` entries, then its `national` entries, then `global` ones; within a tier the
-  measurements rank as below. `also` entries keep their own `tier`. A release with no `tier` is ranked as before.
+- The country comes from the network, never from the language: on Android `networkCountryIso`, then
+  `simCountryIso`; on the desktop an explicit country setting. With no country, the client keeps its hardcoded map.
+  The device locale is not used: a locale is a language, not a location (a user in Russia on `en_US`, or a Windows
+  service running as SYSTEM with `en-US`, would get only `global` entries, which may not carry the tunnel there).
+  Entries of that country come first, then its `also`, then `global`.
+- With `tier` (§2.4, agreed with the client 2026-12-06) the order is the network's own resolvers (DHCP, PCO), then
+  the country's `isp` entries, then its `national` entries, then `global` ones; an absent or unknown `tier` ranks
+  after those three, all alike. `also` entries keep their own `tier`. Before any of this, a client keeps only the
+  entries whose summary flag for the engine in use (`dnstt`, `masterdns` or `slipstream`, §4.2) is `true`; within a
+  tier the measurements rank as below.
 - The client keeps its hardcoded map for a country until a release has entries for that country.
 - Ranking uses the measurements' vantage `kind` (a `mobile` summary from the same country weighs most for a mobile
   network) and the rate (a higher throttling point, or "not reached" at a higher rate, ranks higher). Entries of
@@ -595,7 +600,7 @@ Where the design of 2026-12-05 left a point open or met the repository's format:
 - `max_answer` counts TXT bytes, not the whole DNS message.
 - The tunnel sessions' file is YAML written by hand: nrcheck runs no tunnel.
 - The pace caps of §4.3 (50 queries a second, 15 minutes) are this document's choice; the owner may lower them.
-- `tier` (proposed 2026-12-06, to be agreed with the client) is optional in the release and required in the YAML, so
+- `tier` (agreed with the client 2026-12-06) is optional in the release and required in the YAML, so
   a maintainer cannot forget it. It is additive: a v1 reader ignores the key, so the format stays `v: 1`.
 - `vantage.project` marks the project's own vantage points, so a client can see why an entry passed §4.2.
 - Measurements from unregistered vantage points (or not matching the registry) are left out of releases entirely,
