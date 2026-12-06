@@ -275,7 +275,8 @@ this table.
 - `<date>-<label>.jsonl` (and its `.md`): an `nrcheck check` run, as before;
 - `<date>-<label>.tunnel.yaml`: **new**, what real tunnel sessions through entries of the lists did from there. nrcheck
   does not run tunnels; the person who ran them writes it. `nrcheck validate` checks it like a run: format, file name,
-  that each session names a curated entry (never a draft or an explicit address) and one of its endpoints, that no
+  that each session names a curated entry (never a draft or an explicit address) and, **required**, one of its
+  endpoints in the form nrcheck labels it (`udp://77.88.8.8:53`, `tls://host:853`, `https://…`), that no
   address is in it but an endpoint's, the pace caps of §4.3, and that its vantage is the run's of the same date and
   label if there is one.
 
@@ -300,6 +301,9 @@ All but `vantage` and `date` are absent when the files say nothing of them.
 
 - Per entry, the latest summary of each vantage point (its country, kind, AS and label) is kept, newest first, at most
   **16**; summaries are sorted by `date` descending, then vantage `country`, `kind`, `asn`.
+- **A measurement is bound to endpoints.** A summary also remembers which endpoints it saw carry a tunnel's queries (a
+  `probe-small` that came back from the node over that endpoint, or a session of that endpoint that worked), and a
+  release publishes only those (§4.2). The summaries' own keys do not name them.
 - A summary is **OK** when it shows the resolver carries a tunnel's queries: `probe_small` is `true`, or a session of
   any engine worked. A liveness answer alone is not OK: a resolver can answer `example.com` and still drop or rewrite
   a tunnel's names.
@@ -311,6 +315,10 @@ An entry is in a release when all of these hold:
 - it is in a curated list (`countries/<cc>/resolvers.yaml` or `global/resolvers.yaml`); **never a draft**
   (`draft-scanned.yaml`), and never an address given with `-addr`;
 - `access: public`;
+- **only the endpoints a counting measurement names with an OK result are published**, and in a merged endpoint (§2.4)
+  only the addresses of those; an endpoint added to the curated YAML later is left out of a release until a
+  measurement of it counts, so that a change to the lists cannot put an address in front of clients unmeasured. An
+  entry left with no endpoint is left out;
 - its kept summaries include an OK one from a project vantage point, or OK ones from **two registered vantage points
   with different contributors and different ASes** (§5).
 
@@ -344,6 +352,10 @@ operators and other users of a resolver are not to notice it.
   never in a release.
 - **CI validates both**: the entry's format and source, the measurement's format, the absence of addresses and, for a
   tunnel file, the pace caps (§4.3).
+- **Only measured endpoints are published (§4.2).** A pull request that adds an endpoint to an entry that is already
+  measured does not put it in a release: a measurement must name that endpoint (the session's or run's `endpoint`)
+  with an OK result, from a registered vantage point as above. `nrcheck validate` refuses a session whose `endpoint`
+  is not one of the entry's.
 - **Why the threshold:** to keep someone from slipping in a logging or poisoning resolver with a measurement of their
   own. The per-network dnsprobe-v1 check in the client is the second line of defence: a resolver that does not bring
   the node's MAC'd answer is not used for the tunnel.

@@ -20,6 +20,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/arngory/niko-resolvers/internal/check"
 	"github.com/arngory/niko-resolvers/internal/lists"
 	"github.com/arngory/niko-resolvers/internal/record"
 	"github.com/arngory/niko-resolvers/internal/validate"
@@ -88,6 +89,9 @@ type Measurement struct {
 	UDP         *bool   `json:"udp,omitempty"`
 	Vantage     Vantage `json:"vantage"`
 
+	// okEnds: the endpoints (as nrcheck labels them) through which the measurement saw a tunnel's queries carried: a
+	// small probe that came back, or a session that worked. Never written: the build publishes only these
+	okEnds      map[string]bool
 	label       string // the vantage's label: which vantage it is, never written
 	contributor string // the registry's contributor of the vantage point, never written
 }
@@ -148,9 +152,14 @@ func Build(root string) ([]byte, []string, error) {
 			if !enough(ms) {
 				continue
 			}
-			eps, err := Endpoints(r)
+			// only endpoints a counting measurement saw work are published: one added to a measured entry later
+			// is not, until it is measured itself
+			eps, err := endpointsOf(list, r, measuredEnds(ms))
 			if err != nil {
 				return nil, nil, fmt.Errorf("%s/%s: %w", list, r.ID, err)
+			}
+			if len(eps) == 0 {
+				continue
 			}
 			asn := slices.Sorted(slices.Values(r.ASN))
 			if asn == nil {
@@ -300,9 +309,29 @@ func (e Endpoint) Check() error {
 	return nil
 }
 
-// Endpoints turns an entry's endpoints into a release's: one per transport and port (udp, tcp), per host and port
-// (dot) or per URL (doh), each with its addresses sorted, v4 and v6 apart. udp and tcp carry IP literals only.
+// measuredEnds is the labels of the endpoints the OK summaries of an entry name as carrying a tunnel's queries.
+func measuredEnds(ms []Measurement) map[string]bool {
+	ok := map[string]bool{}
+	for _, m := range ms {
+		if m.OK() {
+			for l := range m.okEnds {
+				ok[l] = true
+			}
+		}
+	}
+	return ok
+}
+
+// Endpoints turns all of an entry's endpoints into a release's (see endpointsOf).
 func Endpoints(r lists.Resolver) ([]Endpoint, error) {
+	return endpointsOf("", r, nil)
+}
+
+// endpointsOf turns an entry's endpoints into a release's: one per transport and port (udp, tcp), per host and port
+// (dot) or per URL (doh), each with its addresses sorted, v4 and v6 apart. udp and tcp carry IP literals only. Of the
+// entry's endpoints it takes those whose label (check.Endpoint's, as the measurements name them) is in only, and all
+// of them when only is nil; so of the addresses of a merged endpoint, those measured.
+func endpointsOf(list string, r lists.Resolver, only map[string]bool) ([]Endpoint, error) {
 	type key struct{ transport, host, url string }
 	type acc struct {
 		ep    Endpoint
@@ -319,6 +348,13 @@ func Endpoints(r lists.Resolver) ([]Endpoint, error) {
 		return by[k]
 	}
 	for i, e := range r.Endpoints {
+		if only != nil {
+			t := check.TargetsOf(list, lists.Resolver{ID: r.ID, Endpoints: []lists.Endpoint{e}}, map[string]bool{
+				"udp": true, "tcp": true, "dot": true, "doh": true})
+			if len(t.Endpoints) != 1 || !only[t.Endpoints[0].Label] {
+				continue
+			}
+		}
 		var ip []netip.Addr
 		if e.IP != "" {
 			a, err := netip.ParseAddr(e.IP)
@@ -485,7 +521,7 @@ func summarize(repo *lists.Repo, date, label, cc string, run *record.Run, tun *r
 		if m, ok := out[ref]; ok {
 			return m
 		}
-		return Measurement{Date: date, Vantage: vant, label: label, contributor: reg.Contributor}
+		return Measurement{Date: date, Vantage: vant, label: label, contributor: reg.Contributor, okEnds: map[string]bool{}}
 	}
 	if run != nil {
 		var intercepted *bool
@@ -511,6 +547,9 @@ func summarize(repo *lists.Repo, date, label, cc string, run *record.Run, tun *r
 			switch r.Check {
 			case "probe-small":
 				m.ProbeSmall = or(m.ProbeSmall, r.Probe == "ok")
+				if r.Probe == "ok" {
+					m.okEnds[r.Endpoint] = true
+				}
 			case "probe-large":
 				m.ProbeLarge = or(m.ProbeLarge, r.Probe == "ok")
 			}
@@ -532,6 +571,9 @@ func summarize(repo *lists.Repo, date, label, cc string, run *record.Run, tun *r
 		for _, s := range tun.Sessions {
 			m := get(s.Entry)
 			ok := s.OK != nil && *s.OK
+			if ok {
+				m.okEnds[s.Endpoint] = true
+			}
 			switch s.Engine {
 			case "dnstt":
 				m.Dnstt = or(m.Dnstt, ok)

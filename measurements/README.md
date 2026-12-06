@@ -51,7 +51,7 @@ vantage:                          # as in a run: country (the directory), kind, 
   asn: 12958
 sessions:
   - entry: ru/yandex-basic        # <list>/<id> of a curated list; never a draft or an -addr address
-    endpoint: udp://77.88.8.8:53  # optional: one of the entry's endpoints, as nrcheck labels them
+    endpoint: udp://77.88.8.8:53  # required: one of the entry's endpoints, as nrcheck labels them
     engine: dnstt                 # dnstt | masterdns | slipstream
     ok: true                      # the tunnel carried data both ways
     minutes: 10                   # 1 to 15

@@ -39,8 +39,9 @@ type Tunnel struct {
 type Session struct {
 	// Entry is <list>/<id> of a curated list (never a draft or an explicit address)
 	Entry string `yaml:"entry"`
-	// Endpoint is one of the entry's endpoints as nrcheck labels them (udp://192.0.2.1:53), when the session used one
-	Endpoint string `yaml:"endpoint,omitempty"`
+	// Endpoint is the one of the entry's endpoints, as nrcheck labels them (udp://192.0.2.1:53), the session used:
+	// required, since a release publishes only endpoints a measurement names
+	Endpoint string `yaml:"endpoint"`
 	Engine   string `yaml:"engine"`
 	// OK: the tunnel carried data both ways through the resolver
 	OK      *bool `yaml:"ok"`
@@ -88,6 +89,9 @@ func (t *Tunnel) Check() []error {
 		list, id, ok := strings.Cut(s.Entry, "/")
 		if !ok || list == "" || id == "" || list == "addr" || strings.HasSuffix(list, "-draft") {
 			bad("%s: entry is <list>/<id> of a curated list", at)
+		}
+		if s.Endpoint == "" || len(s.Endpoint) > 300 {
+			bad("%s: endpoint is required: the entry's endpoint the session used, as nrcheck labels it", at)
 		}
 		if !slices.Contains(Engines, s.Engine) {
 			bad("%s: engine is one of %v", at, Engines)
