@@ -4,7 +4,7 @@ English below. Здесь результаты прогонов `nrcheck check`:
 каталогу на страну, откуда сделан прогон. Как прислать свои — [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 Results of `nrcheck check` runs, one directory per country the run was made from: `<cc>/<date>-<label>.jsonl` and its
-`.md` summary; and of tunnel sessions, `<cc>/<date>-<label>.tunnel.yaml`. None yet. A release
+`.md` summary; and of tunnel sessions, `<cc>/<date>-<label>.tunnel.yaml`. So far: `ru/2026-12-05-ru-hosting-1`, the project's own vantage point. A release
 ([docs/RELEASES.md](../docs/RELEASES.md) §4) summarizes both per entry and vantage point.
 
 ## The run file

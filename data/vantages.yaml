@@ -28,5 +28,10 @@
 #     github_id: OWNER-ID           #   and his numeric id
 #     since: YYYY-MM-DD
 #
-# None yet.
-[]
+- label: ru-hosting-1
+  country: ru
+  kind: hosting
+  contributor: project
+  github: arngory
+  github_id: 288335062
+  since: 2026-12-05
