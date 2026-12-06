@@ -10,7 +10,10 @@ root="$(git rev-parse --show-toplevel)"
 cd "$root"
 scripts="$root/.github/scripts"
 tmp="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/release-dry-run.XXXXXX")"
-trap 'rm -rf "$tmp"' EXIT
+# the tags of epoch 0 are the dry run's: none is left in the checkout, before or after
+cleanup() { rm -rf "$tmp"; git tag -l 'r0.*' | xargs -r git tag -d > /dev/null; }
+trap cleanup EXIT
+git tag -l 'r0.*' | xargs -r git tag -d > /dev/null
 head="$(git rev-parse HEAD)"
 
 fail() { echo "release dry run: $*" >&2; exit 1; }

@@ -68,6 +68,7 @@ cmd_build() {
     git fetch -q --no-tags --depth 1 "$REMOTE" "refs/tags/${tag}:refs/tags/${tag}"
     git show "refs/tags/${tag}^{commit}:resolvers.json" > "$WORK/last-resolvers.json" ||
       die "cannot read resolvers.json of $tag"
+    git tag -d "$tag" > /dev/null
     if cmp -s "$WORK/last-resolvers.json" "$WORK/dist/resolvers.json"; then
       die "resolvers.json is byte-identical to that of $tag: nothing new to release (run with force to release it anyway)"
     fi
@@ -166,6 +167,7 @@ cmd_publish() {
     git -C "$rb" show "${rel}:${f}" > "$WORK/rb-$f"
   done
   verify_signature "$WORK/rb-manifest.json" "$WORK/rb-manifest.json.$id.minisig"
+  git tag -d "$tag" > /dev/null
   echo "released ${tag}: ${rel}, built from ${commit}"
 }
 
