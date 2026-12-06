@@ -78,7 +78,7 @@ cmd_build() {
 }
 
 cmd_sign() {
-  [ -n "${MINISIGN_KEY:-}" ] || die "RESOLVERS_MINISIGN_KEY is not set in the environment resolvers-release: nothing signed"
+  [ -n "${MINISIGN_KEY:-}" ] || die "RESOLVERS_MINISING_KEY is not set in the environment resolvers-release: nothing signed"
   local version dist id pinned
   version="$(state version)"
   dist="$WORK/dist"
@@ -98,7 +98,7 @@ cmd_sign() {
   pinned="$(sed -n 2p "$PUB")"
   minisign -R -s "$key" -p "$key.pub" < "$pw" > /dev/null
   if [ "$(sed -n 2p "$key.pub")" != "$pinned" ]; then
-    die "RESOLVERS_MINISIGN_KEY is not the key of $PUB: nothing signed"
+    die "RESOLVERS_MINISING_KEY is not the key of $PUB: nothing signed"
   fi
   # manifest.json.<key ID>.minisig is what readers read; manifest.json.minisig is a byte copy for a person with the
   # minisign CLI (docs/RELEASES.md §3.1)

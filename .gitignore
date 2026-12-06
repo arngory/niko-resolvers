@@ -1,2 +1,3 @@
 dist/
 /nrcheck
+__pycache__/

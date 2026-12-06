@@ -3,8 +3,8 @@ name: Release
 # A release of the resolver lists (docs/RELEASES.md §8.2): build from main, sign manifest.json, make the release
 # commit and push it as the annotated tag r<epoch>.<version>, and nothing else. The owner starts it by hand
 # (Actions, Release, Run workflow) and approves the job in the environment resolvers-release, which holds:
-#   RESOLVERS_MINISIGN_KEY       the secret key file of keys/resolvers.pub, whole (minisign -G)
-#   RESOLVERS_MINISIGN_PASSWORD  its password (empty for a key without one)
+#   RESOLVERS_MINISING_KEY       the secret key file of keys/resolvers.pub, whole (minisign -G)
+#   RESOLVERS_MINISING_PASSWORD  its password (empty for a key without one)
 #   RESOLVERS_TAG_TOKEN          optional: a token, or a GitHub App's, that may create tags r*, the bypass actor of
 #                                §8.3. Without it the tag is pushed with the run's GITHUB_TOKEN, which works until
 #                                the ruleset "who creates release tags" is on
@@ -73,8 +73,8 @@ jobs:
         run: .github/scripts/release.sh build
       - name: Sign
         env:
-          MINISIGN_KEY: ${{ secrets.RESOLVERS_MINISIGN_KEY }}
-          MINISIGN_PASSWORD: ${{ secrets.RESOLVERS_MINISIGN_PASSWORD }}
+          MINISIGN_KEY: ${{ secrets.RESOLVERS_MINISING_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.RESOLVERS_MINISING_PASSWORD }}
         run: .github/scripts/release.sh sign
       - name: Verify, commit and tag
         env:

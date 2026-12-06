@@ -521,8 +521,8 @@ Only a release workflow tags, and only after the owner approves the run:
 
 Two ways to keep the key; the choice is the owner's:
 
-1. **In the environment.** Secrets `RESOLVERS_MINISIGN_KEY` (the whole minisign secret key file) and
-   `RESOLVERS_MINISIGN_PASSWORD` (its password, or empty) of `resolvers-release`, as niko-routes' `release.yml` keeps
+1. **In the environment.** Secrets `RESOLVERS_MINISING_KEY` (the whole minisign secret key file) and
+   `RESOLVERS_MINISING_PASSWORD` (its password, or empty; both spelled MINISING, as the owner created them) of `resolvers-release`, as niko-routes' `release.yml` keeps
    its lists key. The job signs with
    `minisign -S -s key -m manifest.json -x manifest.json.<key ID>.minisig -t "niko-resolvers manifest r<E>.<N>"`.
    Every release still waits for the owner's approval.
