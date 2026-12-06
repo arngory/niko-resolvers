@@ -161,7 +161,7 @@ cmd_publish() {
   git init -q "$rb"
   git -C "$rb" fetch -q --no-tags --depth 1 "$REMOTE" "refs/tags/${tag}:refs/tags/${tag}"
   [ "$(git -C "$rb" rev-parse "refs/tags/${tag}^{commit}")" = "$rel" ] || die "the fetched tag is not the release commit"
-  [ "$(git -C "$rb" rev-parse "${rel}^")" = "$commit" ] || die "the release commit's parent is not the built commit"
+  [ "$(git -C "$rb" cat-file -p "$rel" | sed -n 's/^parent //p')" = "$commit" ] || die "the release commit's parent is not the built commit"
   for f in manifest.json "manifest.json.$id.minisig"; do
     git -C "$rb" show "${rel}:${f}" > "$WORK/rb-$f"
   done
