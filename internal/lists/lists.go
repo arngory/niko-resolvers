@@ -368,7 +368,10 @@ func checkASKinds(kinds []ASKind, out map[int]ASKind) []error {
 		if !slices.Contains(asKinds, k.Kind) {
 			errs = append(errs, fmt.Errorf("%s: kind %q is not one of %v", at, k.Kind, asKinds))
 		}
-		if !k.Person && patronymicRe.MatchString(k.Name) {
+		if k.Person && k.Name != "an individual's AS" {
+			errs = append(errs, fmt.Errorf("%s: person: true, so the name is \"an individual's AS\"", at))
+		}
+		if !k.Person && LooksLikePerson("name", k.Name) {
 			errs = append(errs, fmt.Errorf("%s: the name looks like a natural person's: person: true, and the name left out", at))
 		}
 		if k.PeeringDB != "" && !slices.Contains(peeringDBTypes, k.PeeringDB) {
@@ -702,6 +705,18 @@ func checkDrafts(cc string, f *DraftFile, kinds map[int]ASKind) []error {
 		case d.Class != "unknown" && len(d.Evidence) == 0:
 			bad("%s: class %s needs evidence; with none the class is unknown", at, d.Class)
 		}
+		if v, bad2 := subscriberPool(d); bad2 {
+			bad("%s: evidence %q shows a subscriber pool: a listed draft needs stronger evidence for its class, otherwise it is cpe and stays out", at, v)
+		}
+		if LooksLikePerson("as_org", d.ASOrg) {
+			bad("%s: as_org looks like a natural person's name", at)
+		}
+		if LooksLikePerson("notes", d.Notes) {
+			bad("%s: notes look like a natural person's name", at)
+		}
+		if k, ok := kinds[d.ASN]; ok && k.Person && d.ASOrg != k.Name {
+			bad("%s: AS%d is a person's: as_org must be %q", at, d.ASN, k.Name)
+		}
 		for j, e := range d.Evidence {
 			for _, err := range checkEvidence(e) {
 				bad("%s, evidence %d: %v", at, j+1, err)
@@ -729,12 +744,6 @@ func checkDrafts(cc string, f *DraftFile, kinds map[int]ASKind) []error {
 	return errs
 }
 
-// privatePerson is the one text an evidence value may have for a natural person's assignment.
-const privatePerson = "registry: assigned to a private person"
-
-// patronymicRe is a Russian patronymic, the surest sign of a person's full name in a registry's text.
-var patronymicRe = regexp.MustCompile(`(?i)\p{L}(ovich|evich|ovna|evna|ichna|ович|евич|овна|евна|ична|ьич)(\P{L}|$)`)
-
 func checkEvidence(e Evidence) []error {
 	var errs []error
 	if !slices.Contains(evidenceSources, e.Source) {
@@ -746,13 +755,33 @@ func checkEvidence(e Evidence) []error {
 	if len(e.Value) > 300 {
 		errs = append(errs, errors.New("value is over 300 bytes: quote the line that matters"))
 	}
-	if e.Value != privatePerson && patronymicRe.MatchString(e.Value) {
-		errs = append(errs, fmt.Errorf("value looks like a natural person's name: write %q instead", privatePerson))
+	if LooksLikePerson(e.Field, e.Value) {
+		errs = append(errs, fmt.Errorf("value looks like a natural person's name: write %q (or %q) instead", privatePerson, redactedPTR))
 	}
 	if err := checkDate(e.Date); err != nil {
 		errs = append(errs, fmt.Errorf("date: %v", err))
 	}
 	return errs
+}
+
+// subscriberPool: a listed draft whose evidence shows a subscriber pool is refused (fail closed), unless a stronger
+// named fact backs its class: an isp-resolver or isp-infra with a PTR that says what the host is, or a business
+// whose evidence says legal, business, b2b or corporate.
+func subscriberPool(d Draft) (string, bool) {
+	if d.Class == "business" && slices.ContainsFunc(d.Evidence, func(e Evidence) bool {
+		return slices.ContainsFunc(letterTokens(e.Value), func(t string) bool { return slices.Contains(rules.BusinessMarkers, t) })
+	}) {
+		return "", false
+	}
+	if (d.Class == "isp-resolver" || d.Class == "isp-infra") && slices.ContainsFunc(d.Evidence, func(e Evidence) bool { return e.Field == "ptr" }) {
+		return "", false
+	}
+	for _, e := range d.Evidence {
+		if SubscriberIndicator(e.Value) {
+			return e.Value, true
+		}
+	}
+	return "", false
 }
 
 // crossCheck: no address in two entries, "also" names entries that exist.

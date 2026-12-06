@@ -16,4 +16,4 @@ excluded:
   - name: open resolvers on wirewiki's Kyrgyzstan page (ElCat, Kyrgyztelecom, AKNET and others)
     reason: found by a scanner, nearly all in access networks; wirewiki's terms forbid scraping its pages
   - name: open resolvers of trickest/resolvers with evidence of a natural person's subscriber line
-    reason: one of the 14, by the PTR of a PPPoE pool (README «Draft lists»); the other 13 are in draft-scanned.yaml
+    reason: 8 of the 14, by a PPPoE or DSL pool in the PTR or the registry (README «Draft lists»); the other 6 are in draft-scanned.yaml

@@ -24,9 +24,7 @@ ENTREPRENEUR = "registry: assigned to an individual entrepreneur"
 RESOLVER = {"ns", "dns", "resolver", "resolvers", "resolv", "cache", "caching", "recursor", "rdns", "nameserver",
             "nscache", "ldns", "dnscache"}
 # a dynamic or broadband subscriber pool (the owner's rule of 2026-12-06): pppoe, dsl, dhcp, dynamic, ...
-SUBSCRIBER = {"pppoe", "ppp", "dsl", "adsl", "xdsl", "vdsl", "sdsl", "dhcp", "dynamic", "dyn", "dialup", "broadband",
-              "bbcustomer", "ftth", "fttb", "fttx", "gpon", "abon", "abonent", "abonents", "subscriber", "subscribers",
-              "cpe", "docsis"}
+SUBSCRIBER = set()  # filled from rules.yaml below
 BUSINESS_PTR = {"business", "b2b", "corp", "corporate", "biz", "enterprise"}
 HOSTING_WORDS = {"vps", "vds", "hosting", "cloud", "dedic", "dedicated", "colo", "colocation", "server", "servers",
                  "srv", "datacenter"}
@@ -45,18 +43,52 @@ ENTREPRENEUR_REG = re.compile(r"(?i)(individual entrepreneur|private entrepreneu
 PERSON_REG = re.compile(r"(?i)(private person|private individual|natural person|individual person|^individual$|"
                         r"физическое лицо|частное лицо)")
 PATRONYMIC = re.compile(r"(?i)[^\W\d_](ovich|evich|ovna|evna|ichna|ович|евич|овна|евна|ична|ьич)(\W|$)")
-# a person's first name beside another word, or a surname's possessive ("Petrov's PPPoE clients"): a natural person's
-# name, however it is spelled
-FIRST_NAMES = ("aleksandr alexander aleksey alexey alexei sergey sergei andrey andrei dmitry dmitriy dmitri ivan viktor "
-               "victor evgeniy evgeny yevgeniy nikolay nikolai anatoly anatoliy maksim maxim artem artyom nikita natalia "
-               "natalya mikhail michael vladimir igor oleg pavel denis roman yuri yury yuriy vasily vasiliy konstantin "
-               "boris gennady gennadiy stanislav vitaly vitaliy valery valeriy leonid ruslan rustam olga elena yelena "
-               "tatiana tatyana irina svetlana marina anna maria ekaterina yekaterina darya daria julia yulia anton kirill "
-               "egor yegor timur zalim khasan ilya ilia petr pyotr peter semen semyon gleb arkady arkadiy lev "
-               "александр алексей сергей андрей дмитрий иван виктор евгений николай анатолий максим артем артём никита "
-               "наталья михаил владимир игорь олег павел денис роман юрий василий константин борис геннадий").split()
-FIRST_RE = re.compile(r"(?i)(?<![^\W\d_])(" + "|".join(FIRST_NAMES) + r")(?![^\W\d_])")
-POSSESSIVE = re.compile(r"\b[A-Z][a-z]{3,}'s\b")
+RULES = yaml.safe_load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "internal", "lists", "rules.yaml")))
+FIRST_NAMES = set(RULES["first_names"])
+SUBSCRIBER |= set(RULES["subscriber_tokens"])
+POSSESSIVE = re.compile(RULES["possessive_pattern"])
+ENTREPRENEUR_RE = re.compile(RULES["entrepreneur_pattern"])
+REDACTED_PTR = "ptr: names a person (redacted)"
+
+
+def letter_tokens(text):
+    return re.findall(r"[^\W\d_]+", text.lower())
+
+
+def looks_like_person(field, text):
+    """the same check as lists.LooksLikePerson in Go: the two read internal/lists/rules.yaml"""
+    if text in (PERSON, ENTREPRENEUR, REDACTED_PTR):
+        return False
+    toks = letter_tokens(text)
+    company = any(t in RULES["legal_forms"] for t in toks)
+    for t in toks:
+        if t in FIRST_NAMES and not company:
+            return True
+        if any(t.endswith(suf) and len(t) > len(suf) for suf in RULES["patronymic_suffixes"]):
+            return True
+    if POSSESSIVE.search(text):
+        return True
+    if field == "ptr":
+        labels = text.lower().split(".")
+        labels = labels[:-2] if len(labels) > 2 else labels
+        for label in labels:
+            for part in re.split(r"[-_]", label):
+                w = "".join(re.findall(r"[^\W\d_]", part))
+                if len(w) >= 6 and w not in RULES["surname_stoplist"] and any(w.endswith(suf) for suf in RULES["surname_suffixes"]):
+                    return True
+    elif field in ("netname", "descr", "org", "name", "as_org", "notes") and ENTREPRENEUR_RE.search(text):
+        return True
+    return False
+
+
+def subscriber_indicator(text):
+    low = text.lower()
+    if any(p in low for p in RULES["subscriber_phrases"]):
+        return True
+    return any(t in RULES["subscriber_tokens"] or any(t.startswith(p) for p in RULES["subscriber_prefixes"])
+               for t in letter_tokens(text))
+
+
 STATUS_ASSIGNED = {"ASSIGNED PA", "ASSIGNED PI", "ASSIGNED", "ASSIGNED NON-PORTABLE", "ASSIGNED PORTABLE", "SUB-ALLOCATED PA"}
 GENERIC = {"telecom", "network", "networks", "internet", "limited", "liability", "company", "joint", "stock", "public",
            "russia", "russian", "moscow", "communications", "communication", "services", "service", "group", "holding",
@@ -138,42 +170,54 @@ def lookup(cache, ip, cc):
             "netname": d.get("name", ""), "descr": descr, "status": (d.get("type") or "").upper()}
 
 
-def redact(text):
-    """(text for the evidence, what the registry text is): a natural person's name is never copied."""
-    if POSSESSIVE.search(text) or (FIRST_RE.search(text) and not LEGAL.search(text)):
-        return PERSON, "person"
-    if ENTREPRENEUR_REG.search(text):
+def redact(field, text):
+    """(text for the evidence, what the registry text is): a natural person's name is never copied"""
+    if ENTREPRENEUR_RE.search(text) and field in ("netname", "descr"):
         return ENTREPRENEUR, "entrepreneur"
-    if PERSON_REG.search(text) or PATRONYMIC.search(text):
+    if PERSON_REG.search(text) or looks_like_person(field, text):
         return PERSON, "person"
     return text, ""
 
 
-def classify(row, reg, ptr, org, kinds, pdb, date):
+def is_subscriber_token(t):
+    return t in SUBSCRIBER or any(t.startswith(p) for p in RULES["subscriber_prefixes"])
+
+
+def _classify(row, reg, ptr, org, kinds, pdb, date):
     ip, asn, as_org, cc = row
     asn = int(asn)
     ak = kinds.get(asn, {})
     hint = ak.get("kind", "unknown")
     ev = []
     add = lambda src, field, value: ev.append({"source": src, "field": field, "value": clean(value), "date": date})
-    # what the registry says; a person's text is replaced
-    reg_person = reg_ie = netname_shown = False
-    if ak.get("person") and reg:  # the holder is a natural person: what the registry says may be their name
-        reg = dict(reg, descr=[PERSON] if reg["descr"] else [], netname="")
+    # what the registry says. A person or an entrepreneur in any line of a record means the whole record is
+    # withheld: every descr line and the netname are replaced by one placeholder (a surname may be in any of them)
+    reg_person = reg_ie = False
+    if ak.get("person") and reg:  # the AS's holder is a natural person or an entrepreneur: its name is everywhere
+        if ENTREPRENEUR_RE.search(as_org):
+            reg_ie = True
+        else:
+            reg_person = True
     descr_shown = []
     if reg:
         for d in reg["descr"]:
-            t, kind = redact(d)
+            _, kind = redact("descr", d)
             reg_person |= kind == "person"
             reg_ie |= kind == "entrepreneur"
-            descr_shown.append(t)
-        _, nn_kind = redact(reg["netname"])
+        _, nn_kind = redact("netname", reg["netname"])
         reg_person |= nn_kind == "person"
         reg_ie |= nn_kind == "entrepreneur"
-    netname_shown = bool(reg) and not (reg_person or reg_ie)  # a netname may be the name too
+        if reg_person:
+            descr_shown = [PERSON]
+        elif reg_ie:
+            descr_shown = [ENTREPRENEUR]
+        else:
+            descr_shown = list(reg["descr"])
+    netname_shown = bool(reg) and not (reg_person or reg_ie)
+    ptr_shown = REDACTED_PTR if ptr and looks_like_person("ptr", ptr) else ptr
     own = set()
     if reg:
-        text = " ".join(reg["descr"] + [reg["netname"]])
+        text = "" if (reg_person or reg_ie) else " ".join(reg["descr"] + [reg["netname"]])
         own = words(text) & words(as_org + " " + ak.get("name", ""))
     ptoks = ptr_tokens(ptr) if ptr else set()
 
@@ -190,7 +234,7 @@ def classify(row, reg, ptr, org, kinds, pdb, date):
             if reg["status"]:
                 out.append(("status", reg["status"]))
         if ptr and lead == "ptr":
-            out.append(("ptr", ptr))
+            out.append(("ptr", ptr_shown))
         return out
 
     def done(cls, *extra, lead=""):
@@ -216,7 +260,7 @@ def classify(row, reg, ptr, org, kinds, pdb, date):
     if reg and DNS_REG.search(" ".join([reg["netname"]] + reg["descr"])) and isp_like:
         return done("isp-resolver", lead="descr")
     # 2. a router or backbone address by its name
-    if ptoks & INFRA_PTR and not ptoks & SUBSCRIBER and ptr_own:
+    if ptoks & INFRA_PTR and not any(is_subscriber_token(t) for t in ptoks) and ptr_own:
         return done("isp-infra", lead="ptr")
     # 3. assigned to a company or an individual entrepreneur
     if reg_ie:
@@ -245,9 +289,9 @@ def classify(row, reg, ptr, org, kinds, pdb, date):
     # 5. a natural person's subscriber line: only with evidence
     # a person's assignment is a subscriber's line only when it is small and the AS is not that person's own: a person
     # who runs a small ISP holds its whole pool
-    if reg_person and 0 < size(reg["inetnum"]) <= 16 and not ak.get("person"):
+    if reg_person:
         return done("cpe", lead="descr")
-    if ptoks & SUBSCRIBER:
+    if any(is_subscriber_token(t) for t in ptoks):
         return done("cpe", lead="ptr")
     # 6. the AS is a backbone or transit network, as the maintainers read it
     if hint == "isp-infra" and ak.get("note") and "backbone" in ak["note"]:
@@ -255,6 +299,22 @@ def classify(row, reg, ptr, org, kinds, pdb, date):
     if ptoks & RESOLVER:
         return done("unknown", lead="ptr")  # a name server of someone else, in this network
     return done("unknown")
+
+
+def classify(row, reg, ptr, org, kinds, pdb, date):
+    """_classify, then the validator's fail-closed rule: a listed class whose evidence shows a subscriber pool is cpe,
+    unless a stronger named fact backs it (an isp-resolver or isp-infra with a PTR; a business that says legal,
+    business, b2b or corporate). lists.subscriberPool is the same rule in Go."""
+    cls, ev = _classify(row, reg, ptr, org, kinds, pdb, date)
+    if cls == "cpe":
+        return cls, ev
+    if cls in ("isp-resolver", "isp-infra") and any(e["field"] == "ptr" for e in ev):
+        return cls, ev
+    if cls == "business" and any(t in RULES["business_markers"] for e in ev for t in letter_tokens(e["value"])):
+        return cls, ev
+    if any(subscriber_indicator(e["value"]) for e in ev):
+        return "cpe", ev
+    return cls, ev
 
 
 def load_kinds(root):

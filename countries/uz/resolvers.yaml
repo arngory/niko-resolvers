@@ -14,4 +14,4 @@ also:
 resolvers: []
 excluded:
   - name: open resolvers of trickest/resolvers with evidence of a natural person's subscriber line
-    reason: none; the 14 of trickest/resolvers are in draft-scanned.yaml
+    reason: 1 of the 14, by a pool word in the registry (README «Draft lists»); the other 13 are in draft-scanned.yaml

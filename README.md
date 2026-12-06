@@ -100,10 +100,21 @@ Every address is classified by what is known **of that address**, never by its A
 Every address but `unknown` carries `evidence`, a list of `{source, field, value, date}`: `source` is `ripe-db` (an
 inetnum read through RIPEstat), `apnic-rdap`, `ipinfo` (the PTR), `peeringdb` or `as-kinds`; `value` is the
 registry's own text, quoted as it is; `date` is the day it was read. The deciding fact comes first. A natural
-person's name is never copied: the value is `registry: assigned to a private person` (or `... to an individual
-entrepreneur`). A PTR is quoted only when it is what decides. `nrcheck validate` refuses a draft with a class that is
-not one of the above, with `cpe`, with no evidence (but `unknown`), with an unknown source or a bad date, and a
-value that looks like a person's name (a Russian patronymic).
+person's name is never copied. When any `descr` line or the netname of a record shows a person or an individual
+entrepreneur, every `descr` line and the netname of that record are dropped and one value stands for them:
+`registry: assigned to a private person` (or `... to an individual entrepreneur`). A PTR that looks like it names a
+person is written `ptr: names a person (redacted)`. A PTR is quoted only when it is what decides.
+
+`nrcheck validate` refuses a draft with a class that is not one of the above, with `cpe`, with no evidence (but
+`unknown`), with an unknown source or a bad date; with a person's name in an evidence value, in `as_org` or in
+`notes` (a first name, a Russian patronymic, a possessive such as `Petrov's`, an entrepreneur's marker such as `IE`, `PE`,
+`FOP`, `ИП` in a netname or descr, a surname-like label in a PTR); with an `as_org` other than the placeholder for an AS
+marked `person: true`; and, failing closed, a listed draft whose evidence shows a **subscriber pool**: `pppoe`,
+`dsl`/`adsl`/`xdsl`, `dhcp`, `dynamic`, `broadband`, `ftth`/`fttb`, `abon...`/`абонент...`, `home users`, `private
+person`. Such an address is `cpe`. The exceptions are a class backed by a stronger, named fact: an `isp-resolver` or
+`isp-infra` with a PTR, and a `business` whose evidence says `legal`, `business`, `b2b` or `corporate`. A first name
+beside a legal form (`LTD Darya`) is a company. The words and patterns are in `internal/lists/rules.yaml`, which
+`scripts/classify.py` reads too; `scripts/test_classify.py` checks that the two agree.
 
 The data are read once, from public registries and never from the addresses themselves, and cached outside the
 repository: RIPE DB through RIPEstat (`whois`) and APNIC through RDAP for the inetnum, ipinfo for the PTR, PeeringDB
@@ -130,11 +141,11 @@ The drafts today come from [trickest/resolvers](https://github.com/trickest/reso
 
 | Country | In the list | isp-resolver | isp-infra | business | hosting | unknown | Listed (drafts) | cpe (not listed) | State bodies (not listed) | Already curated |
 |---|---|---|---|---|---|---|---|---|---|---|
-| ru | 984 | 8 | 3 | 182 | 42 | 683 | 918 | 52 | 8 | 6 |
+| ru | 984 | 8 | 3 | 177 | 42 | 550 | 780 | 190 | 8 | 6 |
 | cn | 91 | 2 | 0 | 0 | 86 | 0 | 88 | 0 | 0 | 3 |
 | kz | 15 | 0 | 0 | 1 | 1 | 13 | 15 | 0 | 0 | 0 |
-| kg | 14 | 0 | 0 | 0 | 0 | 13 | 13 | 1 | 0 | 0 |
-| uz | 14 | 0 | 0 | 2 | 0 | 12 | 14 | 0 | 0 | 0 |
+| kg | 14 | 0 | 0 | 0 | 0 | 6 | 6 | 8 | 0 | 0 |
+| uz | 14 | 0 | 0 | 2 | 0 | 11 | 13 | 1 | 0 | 0 |
 
 Before 2026-12-06 the drafts kept 113 addresses in Russia, 87 in China, 2 in Kazakhstan and none in Kyrgyzstan or Uzbekistan: whole access ASes were dropped as `residential-or-cpe` (857, 1, 13, 14 and 14 addresses).
 
@@ -143,7 +154,8 @@ state or municipal ownership; NSDI's own addresses are curated. A `cpe` count is
 evidence of a subscriber line, not of open resolvers on subscribers' routers in general. Of China's drafts, 85 are other
 addresses in 223.5.5.0/24 and 223.6.6.0/24, the networks of AliDNS's 223.5.5.5 and 223.6.6.6. Most `unknown` addresses sit
 in a provider's address block whose registry entry names only the provider: no evidence of a subscriber line, so they
-stay listed.
+stay listed. An address whose evidence shows a subscriber pool by any of the indicators below, and has no stronger fact
+behind another class, is `cpe` and is not listed.
 
 ## nrcheck
 

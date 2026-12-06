@@ -59,6 +59,13 @@ const kinds = `
   name: Example State
   kind: unknown
   state: true
+- asn: 64504
+  name: an individual's AS
+  kind: isp
+  person: true
+- asn: 64505
+  name: LTD Darya
+  kind: isp
 `
 
 // writeRepo makes a checkout with the given ru list body and ru drafts, the other lists minimal.
@@ -160,6 +167,18 @@ func TestBadDrafts(t *testing.T) {
 		{"a person's name", "value: EXAMPLE-HOSTING", "value: Ivan Petrovich Sidorov", "natural person"},
 		{"a person's name in Russian", "value: EXAMPLE-HOSTING", "value: Сидоров Пётр Иванович", "natural person"},
 		{"the old kind", "class: hosting", "class: hosting\n    kind: hosting", "field kind not found"},
+		{"as_org is a name", "as_org: Example Hosting", "as_org: Ivan Petrov", "as_org looks like"},
+		{"notes name someone", "    status: draft", "    status: draft\n    notes: Petrov's resolver", "notes look like"},
+		{"a person's AS needs the placeholder", "asn: 64501\n    as_org: Example Hosting", "asn: 64504\n    as_org: Example Hosting", "as_org must be"},
+		{"a first name in evidence", "value: EXAMPLE-HOSTING", "value: Sergey", "natural person"},
+		{"a possessive in evidence", "value: EXAMPLE-HOSTING", "value: Dinkov's clients", "natural person"},
+		{"an entrepreneur in a descr", "field: netname, value: EXAMPLE-HOSTING", "field: descr, value: IE Hosting", "natural person"},
+		{"a surname in a PTR", "field: netname, value: EXAMPLE-HOSTING", "field: ptr, value: ivanov-home.isp.example", "natural person"},
+		{"a subscriber pool", "value: EXAMPLE-HOSTING", "value: xDSL customers", "subscriber pool"},
+		{"broadband customers", "value: EXAMPLE-HOSTING", "value: Dynamic IP Pool for broadband customers", "subscriber pool"},
+		{"home users", "value: EXAMPLE-HOSTING", "value: home users of the town", "subscriber pool"},
+		{"абонент", "value: EXAMPLE-HOSTING", "value: пул абонентов", "subscriber pool"},
+		{"private person as evidence of a listed draft", "value: EXAMPLE-HOSTING", "value: \"registry: assigned to a private person\"", "subscriber pool"},
 		{"not a draft", "    status: draft", "    status: curated", "status must be draft"},
 		{"no scanner", "type: scanner", "type: friend", "source.type"},
 		{"subnet", `address: "198.51.100.1"`, `address: "198.51.100.0/24"`, "no subnet"},
@@ -244,8 +263,10 @@ func TestVantages(t *testing.T) {
 // An AS table line may carry PeeringDB's info type, and never a kind that drops addresses.
 func TestASKinds(t *testing.T) {
 	for want, kinds := range map[string]string{
-		"residential-or-cpe": "- {asn: 64502, name: X, kind: residential-or-cpe}\n",
-		"peeringdb":          "- {asn: 64502, name: X, kind: isp, peeringdb: Fiber}\n",
+		"residential-or-cpe":        "- {asn: 64502, name: X, kind: residential-or-cpe}\n",
+		"peeringdb":                 "- {asn: 64502, name: X, kind: isp, peeringdb: Fiber}\n",
+		"person: true, so the name": "- {asn: 64502, name: X, kind: isp, person: true}\n",
+		"natural person's":          "- {asn: 64502, name: Ivan Petrov, kind: isp}\n",
 	} {
 		root := writeRepo(t, goodEntry, "")
 		os.WriteFile(filepath.Join(root, "data", "as-kinds.yaml"), []byte(kinds), 0o644)
@@ -261,5 +282,78 @@ func TestDraftInISP(t *testing.T) {
 	d = strings.Replace(d, "class: hosting", "class: unknown", 1)
 	if _, err := Load(writeRepo(t, goodEntry, d)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A stronger named fact lets a draft carry a subscriber-pool word; a company's name that is a first name is not a person.
+func TestDraftAllowed(t *testing.T) {
+	resolver := `
+  - id: d-198-51-100-2
+    address: "198.51.100.2"
+    asn: 64501
+    as_org: LTD Darya
+    class: isp-resolver
+    evidence:
+      - {source: ipinfo, field: ptr, value: ns1.example.test, date: 2026-12-05}
+      - {source: ripe-db, field: descr, value: Dynamic IP Pool for broadband customers, date: 2026-12-05}
+    status: draft
+    source: {type: scanner, name: x, url: "https://example.test/x", seen: 2026-12-05}
+  - id: d-198-51-100-3
+    address: "198.51.100.3"
+    asn: 64504
+    as_org: an individual's AS
+    class: business
+    evidence:
+      - {source: ripe-db, field: netname, value: FTTB-Moscow-Legal-POOL-NET, date: 2026-12-05}
+      - {source: ripe-db, field: descr, value: "registry: assigned to an individual entrepreneur", date: 2026-12-05}
+      - {source: ipinfo, field: ptr, value: "ptr: names a person (redacted)", date: 2026-12-05}
+    status: draft
+    source: {type: scanner, name: x, url: "https://example.test/x", seen: 2026-12-05}
+`
+	if _, err := Load(writeRepo(t, goodEntry, resolver)); err != nil {
+		t.Fatal(err)
+	}
+	// without the PTR or the business word the same descr is refused
+	bad := strings.Replace(resolver, "      - {source: ipinfo, field: ptr, value: ns1.example.test, date: 2026-12-05}\n", "", 1)
+	if _, err := Load(writeRepo(t, goodEntry, bad)); err == nil || !strings.Contains(err.Error(), "subscriber pool") {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func TestLooksLikePerson(t *testing.T) {
+	for _, tc := range []struct {
+		field, text string
+		want        bool
+	}{
+		{"descr", "Ivanov Ivan Ivanovich", true},
+		{"descr", "Сидоров Пётр Иванович", true},
+		{"descr", "Sergey", true},
+		{"descr", "LTD Darya", false},
+		{"descr", "Petrov's PPPoE clients", true},
+		{"netname", "IPZARIPOVAEV", true},
+		{"descr", "PE Something", true},
+		{"descr", "ИП Что-то", true},
+		{"ptr", "ivanov-home.isp.example", true},
+		{"ptr", "ip-146.94.67.185.in-addr.arpa", false},
+		{"ptr", "pppoe-109.234.12.165.gaztelecom.ru", false},
+		{"ptr", "ns1.example.test", false},
+		{"descr", privatePerson, false},
+		{"descr", "JSC Rostelecom, Penza branch", false},
+	} {
+		if got := LooksLikePerson(tc.field, tc.text); got != tc.want {
+			t.Errorf("LooksLikePerson(%s, %q) = %v", tc.field, tc.text, got)
+		}
+	}
+}
+
+func TestSubscriberIndicator(t *testing.T) {
+	for text, want := range map[string]bool{
+		"pppoe-1.example": true, "ADSL": true, "xDSL dynamic pools": true, "DHCP": true, "broadband customers": true,
+		"FTTB pool": true, "ftth": true, "Abonent pool": true, "пул абонентов": true, "home users": true, "private person": true,
+		"FTTBEE-STATIC": false, "DSLAMS": false, "Yandex enterprise network": false, "UZTELECOM": false,
+	} {
+		if got := SubscriberIndicator(text); got != want {
+			t.Errorf("SubscriberIndicator(%q) = %v", text, got)
+		}
 	}
 }
