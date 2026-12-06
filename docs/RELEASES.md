@@ -483,7 +483,9 @@ Niko's three engines take resolvers differently (checked in Niko's code, 2026-12
   the same `kind`, then any; the newest among equals, as for `edns`. So a newer failure in the user's country drops
   an entry that worked abroad. An entry none of whose summaries carries that flag is kept, after the entries whose
   nearest flag is `true` in the same tier. Within a tier the measurements rank as below.
-- The client keeps its hardcoded map for a country until a release has entries for that country.
+- The client keeps its hardcoded map for a country until a release has entries **of that country's own list**.
+  `also` does not count: its entries were measured elsewhere, so for kg, kz and uz, with no list of their own yet,
+  the hardcoded map stays, and `also` is tried after the country's own entries once there are some.
 - Ranking uses the measurements' vantage `kind` (a `mobile` summary from the same country weighs most for a mobile
   network) and the rate (a higher throttling point, or "not reached" at a higher rate, ranks higher). Entries of
   `family` and `rewrites` are excluded (§2.5).
@@ -598,8 +600,8 @@ Where the design of 2026-12-05 left a point open or met the repository's format:
 
 - An entry's `country` is its **list** (`ru`, …, `global`), not the YAML's `country`, which is the operator's home
   (`us` for Google in the global list). The home is left out.
-- `also` was not in the design; it is kept, filtered to the release's entries, because without it kg, kz and uz
-  would get nothing but `global`.
+- `also` was not in the design; it is kept, filtered to the release's entries, so that kg, kz and uz have more than
+  `global` behind their own entries once they have some. Until then their hardcoded map is used (§7).
 - Endpoints are **merged** by transport and port (host for DoT, URL for DoH), and their YAML notes left out.
 - "OK" is a small probe that came back from the node, or a tunnel session that worked; an answer to `example.com`
   alone is not.
