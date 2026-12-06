@@ -476,9 +476,12 @@ Niko's three engines take resolvers differently (checked in Niko's code, 2026-12
   Entries of that country come first, then its `also`, then `global`.
 - With `tier` (§2.4, agreed with the client 2026-12-06) the order is the network's own resolvers (DHCP, PCO), then
   the country's `isp` entries, then its `national` entries, then `global` ones; an absent or unknown `tier` ranks
-  after those three, all alike. `also` entries keep their own `tier`. Before any of this, a client keeps only the
-  entries whose summary flag for the engine in use (`dnstt`, `masterdns` or `slipstream`, §4.2) is `true`; within a
-  tier the measurements rank as below.
+  after those three, all alike. `also` entries keep their own `tier`. Before any of this, a client drops an entry
+  when the nearest of its summaries that carries the flag of the engine in use (`dnstt`, `masterdns` or
+  `slipstream`, §4.2) says `false`. Nearest is the same country and vantage `kind` first, then the same country, then
+  the same `kind`, then any; the newest among equals, as for `edns`. So a newer failure in the user's country drops
+  an entry that worked abroad. An entry none of whose summaries carries that flag is kept, after the entries whose
+  nearest flag is `true` in the same tier. Within a tier the measurements rank as below.
 - The client keeps its hardcoded map for a country until a release has entries for that country.
 - Ranking uses the measurements' vantage `kind` (a `mobile` summary from the same country weighs most for a mobile
   network) and the rate (a higher throttling point, or "not reached" at a higher rate, ranks higher). Entries of
