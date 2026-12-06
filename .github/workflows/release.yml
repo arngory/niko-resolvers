@@ -42,7 +42,8 @@ jobs:
       # to push the tag when there is no RESOLVERS_TAG_TOKEN; nothing else of the job writes
       contents: write
     env:
-      WORK: ${{ runner.temp }}/release
+      # WORK (the state between steps) is set by the first step: the runner context is not allowed in a job's env,
+      # and a workflow that uses it there does not parse
       REMOTE: https://github.com/${{ github.repository }}.git
       FORCE: ${{ inputs.force }}
     steps:
@@ -51,6 +52,7 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           test "$REF" = refs/heads/main || { echo "a release is built from main only, not from $REF"; exit 1; }
+          echo "WORK=$RUNNER_TEMP/release" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # the whole history: a push from a shallow clone can be refused ("shallow update not allowed")
