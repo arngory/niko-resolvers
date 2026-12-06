@@ -1,0 +1,80 @@
+name: Release
+
+# A release of the resolver lists (docs/RELEASES.md §8.2): build from main, sign manifest.json, make the release
+# commit and push it as the annotated tag r<epoch>.<version>, and nothing else. The owner starts it by hand
+# (Actions, Release, Run workflow) and approves the job in the environment resolvers-release, which holds:
+#   RESOLVERS_MINISIGN_KEY       the secret key file of keys/resolvers.pub, whole (minisign -G)
+#   RESOLVERS_MINISIGN_PASSWORD  its password (empty for a key without one)
+#   RESOLVERS_TAG_TOKEN          optional: a token, or a GitHub App's, that may create tags r*, the bypass actor of
+#                                §8.3. Without it the tag is pushed with the run's GITHUB_TOKEN, which works until
+#                                the ruleset "who creates release tags" is on
+# Without the key the job fails and nothing is signed or pushed. The steps are .github/scripts/release.sh's, which
+# the dry run of checks.yml runs too.
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Release even if resolvers.json is byte-identical to the last release's"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One release at a time: two would both take the same next version.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # The key's epoch. Changing it is a code change: a new epoch needs a new key shipped in Niko (§3.3).
+  EPOCH: 1
+
+jobs:
+  release:
+    # a run of another branch is skipped, and the environment lets only main deploy; the first step is the same
+    # refusal said aloud
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: resolvers-release
+    permissions:
+      # to push the tag when there is no RESOLVERS_TAG_TOKEN; nothing else of the job writes
+      contents: write
+    env:
+      WORK: ${{ runner.temp }}/release
+      REMOTE: https://github.com/${{ github.repository }}.git
+      FORCE: ${{ inputs.force }}
+    steps:
+      - name: Only main releases
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          test "$REF" = refs/heads/main || { echo "a release is built from main only, not from $REF"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the whole history: a push from a shallow clone can be refused ("shallow update not allowed")
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4"
+          cache: false
+      # minisign from Ubuntu's archive, which apt checks against the distribution's signing key, as niko-routes does
+      - run: .github/scripts/apt-install.sh minisign
+      # no secret in the environment of the steps that run the repository's Go code
+      - name: Test
+        run: |
+          umask 022
+          go test -count=1 ./...
+      - name: Build
+        run: .github/scripts/release.sh build
+      - name: Sign
+        env:
+          MINISIGN_KEY: ${{ secrets.RESOLVERS_MINISIGN_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.RESOLVERS_MINISIGN_PASSWORD }}
+        run: .github/scripts/release.sh sign
+      - name: Verify, commit and tag
+        env:
+          PUSH_TOKEN: ${{ secrets.RESOLVERS_TAG_TOKEN || secrets.GITHUB_TOKEN }}
+        run: .github/scripts/release.sh publish

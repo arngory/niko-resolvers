@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -577,14 +578,15 @@ func CheckEndpoint(e Endpoint, access string) error {
 			}
 		}
 	case e.HTTPS != "":
-		if !strings.HasPrefix(e.HTTPS, "https://") {
-			return errors.New("https must be an https:// URL")
-		}
-		host, _, err := splitHostPort(strings.SplitN(strings.TrimPrefix(e.HTTPS, "https://"), "/", 2)[0], 443)
+		host, _, err := ParseDoHURL(e.HTTPS)
 		if err != nil {
 			return err
 		}
-		if _, err := netip.ParseAddr(host); err != nil && !hostnameRe.MatchString(host) {
+		if a, err := netip.ParseAddr(host); err == nil {
+			if err := checkAddr(a, access); err != nil {
+				return err
+			}
+		} else if !hostnameRe.MatchString(host) {
 			return fmt.Errorf("%q is neither an address nor a host name", host)
 		}
 		if e.SNI != "" {
@@ -601,6 +603,68 @@ func CheckEndpoint(e Endpoint, access string) error {
 		}
 	}
 	return nil
+}
+
+// dohURLRe is the one form of a DoH URL a release carries: https://, a host (a name, an IPv4 address or an IPv6
+// address in brackets), a port of 1..65535 if one is given, and a path of plain characters. No userinfo, query or
+// fragment, so that no reader can take another host from it than the one shown.
+var dohURLRe = regexp.MustCompile(`^https://(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(:[1-9][0-9]{0,4})?((?:/[A-Za-z0-9._~!$&'()*+,;=:-]*)*)$`)
+
+// ParseDoHURL checks a DoH URL as dohURLRe says and as net/url reads it (the same host, port and nothing else), and
+// returns its host (an IPv6 address without brackets) and port (0 when none is given).
+func ParseDoHURL(s string) (host string, port int, err error) {
+	m := dohURLRe.FindStringSubmatch(s)
+	if m == nil {
+		return "", 0, fmt.Errorf("%q: https://host[:port]/path only, with no userinfo, query or fragment", s)
+	}
+	host = strings.Trim(m[1], "[]")
+	if m[2] != "" {
+		port, _ = strconv.Atoi(m[2][1:])
+		if port > 65535 {
+			return "", 0, fmt.Errorf("%q: port outside 1..65535", s)
+		}
+	}
+	if strings.HasPrefix(m[1], "[") {
+		if a, err := netip.ParseAddr(host); err != nil || !a.Is6() || a.Is4In6() || a.Zone() != "" {
+			return "", 0, fmt.Errorf("%q: the bracketed host is not an IPv6 address", s)
+		}
+	} else if a, err := netip.ParseAddr(host); err == nil {
+		if !a.Is4() {
+			return "", 0, fmt.Errorf("%q: the host is not an IPv4 address or a name", s)
+		}
+	} else if !IsHostname(host) {
+		return "", 0, fmt.Errorf("%q: the host is neither an IP literal nor a host name", s)
+	}
+	u, perr := url.Parse(s)
+	if perr != nil || u.Scheme != "https" || u.User != nil || u.Opaque != "" || u.Fragment != "" || u.RawQuery != "" ||
+		u.ForceQuery || u.Hostname() != host || u.Port() != strings.TrimPrefix(m[2], ":") {
+		return "", 0, fmt.Errorf("%q: not read by net/url as the host and port it shows", s)
+	}
+	return host, port, nil
+}
+
+// IsHostname: a host name of RFC 1123: labels of 1 to 63 letters, digits and hyphens, none starting or ending with a
+// hyphen, at most 253 characters, and a last label that is not all digits (so that no IPv4 address is one).
+func IsHostname(s string) bool {
+	s = strings.TrimSuffix(s, ".")
+	if s == "" || len(s) > 253 {
+		return false
+	}
+	labels := strings.Split(s, ".")
+	for _, l := range labels {
+		if !labelRe.MatchString(l) {
+			return false
+		}
+	}
+	return strings.Trim(labels[len(labels)-1], "0123456789") != ""
+}
+
+var labelRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
+
+// CheckPublic refuses an address no public resolver has: unspecified, loopback, link-local, multicast, private
+// (RFC 1918, ULA, CGNAT). The documentation ranges are allowed, for test vectors.
+func CheckPublic(a netip.Addr) error {
+	return checkAddr(a, "public")
 }
 
 // ParseAddrPort reads address[:port] of a plain DNS endpoint: one address, never a name, a range or a subnet.

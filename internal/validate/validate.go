@@ -161,9 +161,6 @@ func Tunnel(repo *lists.Repo, cc, path string) error {
 			errs = append(errs, fmt.Errorf("session %d: no entry %s in the curated lists", i+1, s.Entry))
 			continue
 		}
-		if s.Endpoint == "" {
-			continue
-		}
 		found := false
 		for _, e := range check.TargetsOf(list, r, all).Endpoints {
 			found = found || e.Label == s.Endpoint

@@ -20,6 +20,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/arngory/niko-resolvers/internal/check"
 	"github.com/arngory/niko-resolvers/internal/lists"
 	"github.com/arngory/niko-resolvers/internal/record"
 	"github.com/arngory/niko-resolvers/internal/validate"
@@ -90,6 +91,9 @@ type Measurement struct {
 	UDP         *bool   `json:"udp,omitempty"`
 	Vantage     Vantage `json:"vantage"`
 
+	// okEnds: the endpoints (as nrcheck labels them) through which the measurement saw a tunnel's queries carried: a
+	// small probe that came back, or a session that worked. Never written: the build publishes only these
+	okEnds      map[string]bool
 	label       string // the vantage's label: which vantage it is, never written
 	contributor string // the registry's contributor of the vantage point, never written
 }
@@ -150,9 +154,14 @@ func Build(root string) ([]byte, []string, error) {
 			if !enough(ms) {
 				continue
 			}
-			eps, err := Endpoints(r)
+			// only endpoints a counting measurement saw work are published: one added to a measured entry later
+			// is not, until it is measured itself
+			eps, err := endpointsOf(list, r, measuredEnds(ms))
 			if err != nil {
 				return nil, nil, fmt.Errorf("%s/%s: %w", list, r.ID, err)
+			}
+			if len(eps) == 0 {
+				continue
 			}
 			asn := slices.Sorted(slices.Values(r.ASN))
 			if asn == nil {
@@ -232,9 +241,99 @@ func Write(root, dir string, epoch, version, built int64) ([]string, error) {
 	return warns, os.WriteFile(filepath.Join(dir, ManifestName), man, 0o644)
 }
 
-// Endpoints turns an entry's endpoints into a release's: one per transport and port (udp, tcp), per host and port
-// (dot) or per URL (doh), each with its addresses sorted, v4 and v6 apart. udp and tcp carry IP literals only.
+// Check refuses what a reader refuses in an endpoint (docs/RELEASES.md «Strict reading»), so that a build never
+// writes it: a udp or tcp endpoint with no address, port or with a host or url; a port outside 1..65535; a dot
+// endpoint without a port or with a host that is neither an RFC 1123 name nor an IP literal; a doh endpoint whose
+// url is not a plain https:// URL; an address that is not a public IP literal (unspecified, loopback, link-local,
+// multicast, private), bootstrap addresses included.
+func (e Endpoint) Check() error {
+	fail := func(format string, args ...any) error {
+		return fmt.Errorf("%s endpoint: %s", e.Transport, fmt.Sprintf(format, args...))
+	}
+	if e.Port < 0 || e.Port > 65535 {
+		return fail("port %d outside 1..65535", e.Port)
+	}
+	switch e.Transport {
+	case "udp", "tcp":
+		if len(e.V4)+len(e.V6) == 0 {
+			return fail("no address")
+		}
+		if e.Port == 0 {
+			return fail("no port")
+		}
+		if e.Host != "" || e.URL != "" {
+			return fail("a host or url")
+		}
+	case "dot":
+		if e.Port == 0 {
+			return fail("no port")
+		}
+		if a, err := netip.ParseAddr(e.Host); err == nil {
+			if err := lists.CheckPublic(a); err != nil {
+				return fail("host: %v", err)
+			}
+		} else if e.Host != "" && !lists.IsHostname(e.Host) {
+			return fail("host %q is neither an RFC 1123 name nor an IP literal", e.Host)
+		}
+		if e.URL != "" {
+			return fail("a url")
+		}
+	case "doh":
+		host, _, err := lists.ParseDoHURL(e.URL)
+		if err != nil {
+			return fail("url: %v", err)
+		}
+		if a, err := netip.ParseAddr(host); err == nil {
+			if e.Host != "" {
+				return fail("host with a url that holds an address")
+			}
+			if err := lists.CheckPublic(a); err != nil {
+				return fail("url: %v", err)
+			}
+		} else if e.Host != host {
+			return fail("host %q is not the url's", e.Host)
+		}
+	}
+	for _, s := range e.V4 {
+		if a, err := netip.ParseAddr(s); err != nil || !a.Is4() || a.String() != s {
+			return fail("%q is not an IPv4 literal", s)
+		} else if err := lists.CheckPublic(a); err != nil {
+			return fail("%v", err)
+		}
+	}
+	for _, s := range e.V6 {
+		if a, err := netip.ParseAddr(s); err != nil || !a.Is6() || a.Is4In6() || a.Zone() != "" || a.String() != s {
+			return fail("%q is not an IPv6 literal", s)
+		} else if err := lists.CheckPublic(a); err != nil {
+			return fail("%v", err)
+		}
+	}
+	return nil
+}
+
+// measuredEnds is the labels of the endpoints the OK summaries of an entry name as carrying a tunnel's queries.
+func measuredEnds(ms []Measurement) map[string]bool {
+	ok := map[string]bool{}
+	for _, m := range ms {
+		if m.OK() {
+			for l := range m.okEnds {
+				ok[l] = true
+			}
+		}
+	}
+	return ok
+}
+
+// Endpoints turns all of an entry's endpoints into a release's (see endpointsOf).
 func Endpoints(r lists.Resolver) ([]Endpoint, error) {
+	return endpointsOf("", r, nil)
+}
+
+// endpointsOf turns an entry's endpoints into a release's: one per transport and port (udp, tcp), per host and port
+// (dot) or per URL (doh), each with its addresses sorted, v4 and v6 apart. udp and tcp carry IP literals only. Of the
+// entry's endpoints it takes those whose label (check.Endpoint's, as the measurements name them) is in only, and all
+// of them when only is nil; so of the addresses of a merged endpoint, those measured.
+func endpointsOf(list string, r lists.Resolver, only map[string]bool) ([]Endpoint, error) {
 	type key struct{ transport, host, url string }
 	type acc struct {
 		ep    Endpoint
@@ -251,6 +350,13 @@ func Endpoints(r lists.Resolver) ([]Endpoint, error) {
 		return by[k]
 	}
 	for i, e := range r.Endpoints {
+		if only != nil {
+			t := check.TargetsOf(list, lists.Resolver{ID: r.ID, Endpoints: []lists.Endpoint{e}}, map[string]bool{
+				"udp": true, "tcp": true, "dot": true, "doh": true})
+			if len(t.Endpoints) != 1 || !only[t.Endpoints[0].Label] {
+				continue
+			}
+		}
 		var ip []netip.Addr
 		if e.IP != "" {
 			a, err := netip.ParseAddr(e.IP)
@@ -285,7 +391,7 @@ func Endpoints(r lists.Resolver) ([]Endpoint, error) {
 			a := get(key{"dot", host, fmt.Sprint(port)}, Endpoint{Transport: "dot", Host: host, Port: int(port)})
 			a.addrs = append(a.addrs, ip...)
 		case e.HTTPS != "":
-			host, _, err := lists.SplitHostPort(strings.SplitN(strings.TrimPrefix(e.HTTPS, "https://"), "/", 2)[0], 443)
+			host, _, err := lists.ParseDoHURL(e.HTTPS)
 			if err != nil {
 				return nil, fmt.Errorf("endpoint %d: %w", i+1, err)
 			}
@@ -310,6 +416,9 @@ func Endpoints(r lists.Resolver) ([]Endpoint, error) {
 			} else {
 				a.ep.V6 = append(a.ep.V6, ip.String())
 			}
+		}
+		if err := a.ep.Check(); err != nil {
+			return nil, err
 		}
 		out = append(out, a.ep)
 	}
@@ -414,7 +523,7 @@ func summarize(repo *lists.Repo, date, label, cc string, run *record.Run, tun *r
 		if m, ok := out[ref]; ok {
 			return m
 		}
-		return Measurement{Date: date, Vantage: vant, label: label, contributor: reg.Contributor}
+		return Measurement{Date: date, Vantage: vant, label: label, contributor: reg.Contributor, okEnds: map[string]bool{}}
 	}
 	if run != nil {
 		var intercepted *bool
@@ -440,6 +549,9 @@ func summarize(repo *lists.Repo, date, label, cc string, run *record.Run, tun *r
 			switch r.Check {
 			case "probe-small":
 				m.ProbeSmall = or(m.ProbeSmall, r.Probe == "ok")
+				if r.Probe == "ok" {
+					m.okEnds[r.Endpoint] = true
+				}
 			case "probe-large":
 				m.ProbeLarge = or(m.ProbeLarge, r.Probe == "ok")
 			}
@@ -461,6 +573,9 @@ func summarize(repo *lists.Repo, date, label, cc string, run *record.Run, tun *r
 		for _, s := range tun.Sessions {
 			m := get(s.Entry)
 			ok := s.OK != nil && *s.OK
+			if ok {
+				m.okEnds[s.Endpoint] = true
+			}
 			switch s.Engine {
 			case "dnstt":
 				m.Dnstt = or(m.Dnstt, ok)
