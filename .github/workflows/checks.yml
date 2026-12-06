@@ -147,3 +147,24 @@ jobs:
           cmp "$RUNNER_TEMP/release-a/resolvers.json" "$RUNNER_TEMP/release-b/resolvers.json"
           cmp "$RUNNER_TEMP/release-a/manifest.json" "$RUNNER_TEMP/release-b/manifest.json"
           wc -c "$RUNNER_TEMP"/release-a/*
+
+  # the release path without its secrets (docs/RELEASES.md §8.2): release.sh's three steps, as release.yml runs them,
+  # with a key of epoch 0 made in the job and a bare repository in the job's temporary directory for the remote:
+  # the next version, the refusals (the same lists twice, no key, a key that is not the pinned one, an empty
+  # release), the signature, the release commit and the tag, read back. It pushes nothing anywhere else.
+  release:
+    name: Release dry run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4"
+          cache: false
+      - run: .github/scripts/apt-install.sh minisign
+      - run: |
+          umask 022
+          .github/scripts/release-dry-run.sh

@@ -230,6 +230,30 @@ func Write(root, dir string, epoch, version, built int64) ([]string, error) {
 	return warns, os.WriteFile(filepath.Join(dir, ManifestName), man, 0o644)
 }
 
+// Check refuses what a reader refuses in an endpoint (docs/RELEASES.md «Strict reading»), so that a build never
+// writes it: a udp or tcp endpoint with no address, a port outside 1..65535, a dot endpoint without a port, a doh
+// endpoint whose url is not https://.
+func (e Endpoint) Check() error {
+	switch e.Transport {
+	case "udp", "tcp":
+		if len(e.V4)+len(e.V6) == 0 {
+			return fmt.Errorf("%s endpoint with no address", e.Transport)
+		}
+	case "dot":
+		if e.Port == 0 {
+			return errors.New("dot endpoint without a port")
+		}
+	case "doh":
+		if !strings.HasPrefix(e.URL, "https://") {
+			return errors.New("doh endpoint whose url is not https://")
+		}
+	}
+	if e.Port < 0 || e.Port > 65535 {
+		return fmt.Errorf("%s endpoint: port %d outside 1..65535", e.Transport, e.Port)
+	}
+	return nil
+}
+
 // Endpoints turns an entry's endpoints into a release's: one per transport and port (udp, tcp), per host and port
 // (dot) or per URL (doh), each with its addresses sorted, v4 and v6 apart. udp and tcp carry IP literals only.
 func Endpoints(r lists.Resolver) ([]Endpoint, error) {
@@ -308,6 +332,9 @@ func Endpoints(r lists.Resolver) ([]Endpoint, error) {
 			} else {
 				a.ep.V6 = append(a.ep.V6, ip.String())
 			}
+		}
+		if err := a.ep.Check(); err != nil {
+			return nil, err
 		}
 		out = append(out, a.ep)
 	}

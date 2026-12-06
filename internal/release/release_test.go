@@ -362,6 +362,34 @@ func TestBuildRefusesNameForUDP(t *testing.T) {
 	}
 }
 
+// a build never writes what the reader's strict reading refuses (docs/RELEASES.md §2.2)
+func TestEndpointCheck(t *testing.T) {
+	for name, e := range map[string]Endpoint{
+		"udp without address": {Transport: "udp", Port: 53, V4: []string{}, V6: []string{}},
+		"tcp without address": {Transport: "tcp", Port: 53},
+		"negative port":       {Transport: "udp", Port: -1, V4: []string{"192.0.2.1"}, V6: []string{}},
+		"port over 65535":     {Transport: "dot", Port: 65536, V4: []string{}, V6: []string{}},
+		"dot without port":    {Transport: "dot", Host: "dot.example.test", V4: []string{}, V6: []string{}},
+		"doh over http":       {Transport: "doh", URL: "http://doh.example.test/dns-query", V4: []string{}, V6: []string{}},
+		"doh without url":     {Transport: "doh", V4: []string{}, V6: []string{}},
+	} {
+		if err := e.Check(); err == nil {
+			t.Errorf("%s: not refused", name)
+		}
+	}
+	// and the conversion, whatever the lists let through
+	for _, e := range []lists.Endpoint{{HTTPS: "http://doh.example.test/dns-query"}, {UDP: "192.0.2.1:0"}} {
+		r := lists.Resolver{ID: "x", Access: "public", Endpoints: []lists.Endpoint{e}}
+		if _, err := Endpoints(r); err == nil {
+			t.Errorf("%+v: not refused", e)
+		}
+	}
+	good := Endpoint{Transport: "dot", Port: 853, V4: []string{}, V6: []string{}}
+	if err := good.Check(); err != nil {
+		t.Errorf("a dot endpoint by name, no bootstrap: %v", err)
+	}
+}
+
 func TestEndpoints(t *testing.T) {
 	b, _, err := Build(fixture(t, allEntries))
 	if err != nil {
