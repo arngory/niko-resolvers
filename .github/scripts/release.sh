@@ -110,8 +110,10 @@ cmd_sign() {
 }
 
 cmd_publish() {
-  local version commit dist id tag rel files f
-  version="$(state version)" commit="$(state commit)" dist="$WORK/dist"
+  local version dist id tag rel files f
+  version="$(state version)" dist="$WORK/dist"
+  # not local: the trap runs when the script exits
+  commit="$(state commit)"
   tag="r${EPOCH}.${version}"
   id="$("$here/minisign-keyid.sh" "$PUB")"
   files=(resolvers.json manifest.json "manifest.json.$id.minisig" manifest.json.minisig)
@@ -126,7 +128,10 @@ cmd_publish() {
   verify_signature "$dist/manifest.json" "$dist/manifest.json.$id.minisig"
   cmp "$dist/manifest.json.minisig" "$dist/manifest.json.$id.minisig"
 
-  # the release is the built commit plus the files at its root; main never holds them
+  # the release is the built commit plus the files at its root; main never holds them. It is made on a detached
+  # HEAD, never on a branch, and the checkout goes back to the built commit however this ends
+  git checkout -q --detach
+  trap 'git checkout -q -f --detach "$commit" 2> /dev/null || true' EXIT
   for f in "${files[@]}"; do
     [ -z "$(git ls-files -- "$f")" ] || die "$f is in the built commit: a release's files are not main's"
     cp "$dist/$f" "$f"
