@@ -1,0 +1,140 @@
+schema: 1
+date: 2026-12-05
+vantage:
+  country: ru
+  kind: hosting
+  label: ru-hosting-1
+sessions:
+  - entry: ru/yandex-basic
+    endpoint: udp://77.88.8.8:53
+    engine: dnstt
+    ok: true
+    minutes: 2
+    rate_qps: 18
+    note: "page in 1.7 s; 1 MB in 102 s (0.08 Mbit/s); relay cap 18 q/s; all answered; largest answer 1230 B"
+  - entry: ru/nsdi
+    endpoint: udp://195.208.4.1:53
+    engine: dnstt
+    ok: true
+    minutes: 3
+    rate_qps: 18
+    note: "page in 1.5 s; 1 MB in 127 s (0.06 Mbit/s); relay cap 18 q/s; almost all answered; largest answer 1231 B"
+  - entry: global/gcore
+    endpoint: udp://95.85.95.85:53
+    engine: dnstt
+    ok: false
+    minutes: 2
+    note: "tunnel never came up; 118 of 122 queries unanswered"
+  - entry: global/google
+    endpoint: udp://8.8.8.8:53
+    engine: dnstt
+    ok: true
+    minutes: 3
+    rate_qps: 18
+    note: "page in 2.4 s; 1 MB in 146 s (0.05 Mbit/s); relay cap 18 q/s; almost all answered; largest answer 1230 B"
+  - entry: global/quad9
+    endpoint: udp://9.9.9.9:53
+    engine: dnstt
+    ok: true
+    minutes: 2
+    rate_qps: 18
+    note: "page in 3.1 s; 1 MB in 102 s (0.08 Mbit/s); relay cap 18 q/s; all answered; largest answer 1230 B"
+  - entry: global/cloudflare
+    endpoint: tcp://1.1.1.1:53
+    engine: dnstt
+    ok: true
+    minutes: 2
+    rate_qps: 18
+    note: "page in 1.5 s; 1 MB in 104 s (0.08 Mbit/s); relay cap 18 q/s; all answered; largest answer 1230 B"
+  - entry: global/gcore
+    endpoint: udp://95.85.95.85:53
+    engine: slipstream
+    ok: false
+    minutes: 2
+    note: "tunnel never came up (client handshake failed); 55 of 55 queries unanswered"
+  - entry: global/google
+    endpoint: udp://8.8.8.8:53
+    engine: slipstream
+    ok: true
+    minutes: 2
+    rate_qps: 18
+    note: "page in 1.8 s; 1 MB in 72 s (0.11 Mbit/s); relay cap 18 q/s; almost all answered; largest answer 1197 B"
+  - entry: ru/yandex-basic
+    endpoint: udp://77.88.8.8:53
+    engine: slipstream
+    ok: true
+    minutes: 2
+    rate_qps: 18
+    note: "page in 1.9 s; 1 MB in 72 s (0.11 Mbit/s); relay cap 18 q/s; all answered; largest answer 1197 B"
+  - entry: ru/msk-ix
+    endpoint: tcp://62.76.76.62:53
+    engine: dnstt
+    ok: true
+    minutes: 3
+    rate_qps: 18
+    note: "page in 1.5 s; 1 MB in 127 s (0.06 Mbit/s); relay cap 18 q/s; almost all answered; largest answer 1231 B"
+  - entry: global/quad9
+    endpoint: udp://9.9.9.9:53
+    engine: slipstream
+    ok: true
+    minutes: 2
+    rate_qps: 18
+    note: "page in 1.7 s; 1 MB in 71 s (0.11 Mbit/s); relay cap 18 q/s; all answered; largest answer 1197 B"
+  - entry: global/google
+    endpoint: tcp://8.8.8.8:53
+    engine: dnstt
+    ok: true
+    minutes: 3
+    rate_qps: 18
+    throttled: true
+    note: "page in 1.8 s; 1 MB not done in 159 s (524 kB); relay cap 18 q/s; 43% unanswered; largest answer 1230 B"
+  - entry: ru/nsdi
+    endpoint: udp://195.208.4.1:53
+    engine: slipstream
+    ok: true
+    minutes: 3
+    rate_qps: 18
+    throttled: true
+    note: "page in 2.1 s; 1 MB not done in 158 s (286 kB); relay cap 18 q/s; 1% unanswered; largest answer 1197 B; stalled ~42 s into the download, queries still answered"
+  - entry: global/quad9
+    endpoint: tcp://9.9.9.9:53
+    engine: dnstt
+    ok: true
+    minutes: 3
+    rate_qps: 18
+    note: "page in 1.4 s; 1 MB in 126 s (0.06 Mbit/s); relay cap 18 q/s; 4% unanswered; largest answer 1230 B"
+  - entry: global/gcore
+    endpoint: tcp://95.85.95.85:53
+    engine: dnstt
+    ok: false
+    minutes: 2
+    note: "tunnel never came up; 118 of 122 queries unanswered"
+  - entry: ru/yandex-basic
+    endpoint: tcp://77.88.8.8:53
+    engine: dnstt
+    ok: true
+    minutes: 2
+    rate_qps: 18
+    note: "page in 1.7 s; 1 MB in 103 s (0.08 Mbit/s); relay cap 18 q/s; all answered; largest answer 1230 B"
+  - entry: ru/nsdi
+    endpoint: tcp://195.208.4.1:53
+    engine: dnstt
+    ok: true
+    minutes: 3
+    rate_qps: 18
+    throttled: true
+    note: "page in 2.1 s; 1 MB not done in 156 s (53 kB); relay cap 18 q/s; all answered; largest answer 1232 B; stalled ~22 s into the download, queries still answered"
+  - entry: ru/yandex-basic
+    endpoint: udp://77.88.8.1:53
+    engine: dnstt
+    ok: true
+    minutes: 3
+    rate_qps: 18
+    note: "page in 2.2 s; 1 MB in 106 s (0.08 Mbit/s); relay cap 18 q/s; 2% unanswered; largest answer 1230 B"
+  - entry: ru/nsdi
+    endpoint: udp://195.208.5.1:53
+    engine: dnstt
+    ok: true
+    minutes: 3
+    rate_qps: 18
+    note: "page in 1.8 s; 1 MB in 138 s (0.06 Mbit/s); relay cap 18 q/s; all answered; largest answer 1225 B"
