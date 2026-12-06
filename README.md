@@ -16,7 +16,7 @@ them yet. [Niko](https://github.com/arngory/niko) is to read them as signed rele
 | curated resolvers of a country | `countries/<cc>/resolvers.yaml` (`ru`, `cn`, `kz`, `kg`, `uz`) |
 | international public resolvers | `global/resolvers.yaml` |
 | drafts: open resolvers found by scanners | `countries/<cc>/draft-scanned.yaml` |
-| what kind of network an AS is (for the drafts) | `data/as-kinds.yaml` |
+| a hint of what an AS is (never drops an address) | `data/as-kinds.yaml` |
 | results of runs | `measurements/<cc>/<date>-<label>.jsonl` and its `.md` summary |
 | results of tunnel sessions | `measurements/<cc>/<date>-<label>.tunnel.yaml` |
 | the registry of vantage points whose measurements count (the owner's) | `data/vantages.yaml` |
@@ -46,6 +46,7 @@ worth checking from that country, as `<list>/<id>`) and `excluded` (what was lef
       note: answers over HTTP/2 only
   access: public                   # public | customers | unknown
   filtering: none                  # none | blocklist-state | malware | ads | family | rewrites | unknown
+  tier: national                   # isp | national | global: the order a client tries (docs/RELEASES.md §2.4)
   sources:
     - url: https://dns.yandex.ru/
       kind: operator-doc           # first-hand | operator-doc | secondhand
@@ -59,25 +60,75 @@ worth checking from that country, as `<list>/<id>`) and `excluded` (what was lef
   retelling, an aggregator, an old list.
 - `access: customers`: an operator's resolver for its own subscribers, such as MTS's business resolvers or the private
   addresses MegaFon hands out. Only such an entry may have a private address.
+- `tier`: `isp` (a provider's resolver for its subscribers or the public), `national` (a country's own public service,
+  such as Yandex or NSDI) or `global` (the entries of `global/resolvers.yaml`, and only those). Proposed 2026-12-06,
+  to be agreed with the client.
 - Every entry needs a source. An address a scanner found is not a source: it goes to the drafts, if anywhere.
 
 ## Draft lists
 
 `countries/<cc>/draft-scanned.yaml` holds open resolvers that scanners found, apart from the curated lists, each with
-`status: draft`, the scanner's name, URL and the day the address was seen, and a `kind` of the network from
-`data/as-kinds.yaml` (`isp-infra`, `hosting` or `unknown`). They are drafts because:
+`status: draft`, the scanner's name, URL and the day the address was seen, a `class` and the `evidence` for it. They
+are drafts because:
 
 - an open resolver found by scanning is often a misconfigured home router or another third party's machine, not a
   public service: tunnelling through it uses someone's device without their consent;
 - such resolvers die or change often;
 - some are run by state bodies, or may be honeypots.
 
-So:
+### Classes and evidence
+
+Every address is classified by what is known **of that address**, never by its AS. The owner's rules (2026-12-06):
+
+- An address is `cpe` **only with concrete evidence that it is a natural person's subscriber line**: not the
+  provider's router, not its DNS servers, not its infrastructure at all.
+- Legal entities and individual entrepreneurs (ИП) are not natural persons: an address assigned to a company or an
+  ИП is not `cpe`.
+- **No evidence means not `cpe`**: the class is `unknown`.
+- A provider's own resolvers come first for users, then the general options for the country (the `tier` of
+  [docs/RELEASES.md](docs/RELEASES.md) §2.4).
+
+| `class` | What it says | In a draft file |
+|---|---|---|
+| `isp-resolver` | the provider's DNS service: a PTR such as `ns*`, `dns*`, `resolver*`, `cache*`; a netname or descr naming DNS; a provider-published address | yes |
+| `isp-infra` | the provider's own network: routers, backbone, servers (a PTR such as `gw`, `core`, `border`) | yes |
+| `business` | assigned to a legal entity or an individual entrepreneur (an inetnum with a company in `descr`, a `b2b` or `business` pool) | yes |
+| `hosting` | a data centre, cloud or VPS | yes |
+| `unknown` | no evidence either way | yes |
+| `cpe` | a natural person's subscriber line, with evidence: a PTR from a dynamic or broadband subscriber pool (`pppoe`, `dsl`, `dhcp`, `dynamic`, `broadband`, `ftth`, `fttb`, `abon`...), or an inetnum assigned to a private person | **never**: counted, not listed |
+
+Every address but `unknown` carries `evidence`, a list of `{source, field, value, date}`: `source` is `ripe-db` (an
+inetnum read through RIPEstat), `apnic-rdap`, `ipinfo` (the PTR), `peeringdb` or `as-kinds`; `value` is the
+registry's own text, quoted as it is; `date` is the day it was read. The deciding fact comes first. A natural
+person's name is never copied. When any `descr` line or the netname of a record shows a person or an individual
+entrepreneur, every `descr` line and the netname of that record are dropped and one value stands for them:
+`registry: assigned to a private person` (or `... to an individual entrepreneur`). A PTR that looks like it names a
+person is written `ptr: names a person (redacted)`. A PTR is quoted only when it is what decides.
+
+`nrcheck validate` refuses a draft with a class that is not one of the above, with `cpe`, with no evidence (but
+`unknown`), with an unknown source or a bad date; with a person's name in an evidence value, in `as_org` or in
+`notes` (a first name, a Russian patronymic, a possessive such as `Petrov's`, an entrepreneur's marker such as `IE`, `PE`,
+`FOP`, `ИП` in a netname or descr, a surname-like label in a PTR); with an `as_org` other than the placeholder for an AS
+marked `person: true`; and, failing closed, a listed draft whose evidence shows a **subscriber pool**: `pppoe`,
+`dsl`/`adsl`/`xdsl`, `dhcp`, `dynamic`, `broadband`, `ftth`/`fttb`, `abon...`/`абонент...`, `home users`, `private
+person`. Such an address is `cpe`. The exceptions are a class backed by a stronger, named fact: an `isp-resolver` or
+`isp-infra` with a PTR, and a `business` whose evidence says `legal`, `business`, `b2b` or `corporate`. A first name
+beside a legal form (`LTD Darya`) is a company. The words and patterns are in `internal/lists/rules.yaml`, which
+`scripts/classify.py` reads too; `scripts/test_classify.py` checks that the two agree.
+
+The data are read once, from public registries and never from the addresses themselves, and cached outside the
+repository: RIPE DB through RIPEstat (`whois`) and APNIC through RDAP for the inetnum, ipinfo for the PTR, PeeringDB
+for the AS. `scripts/classify.py` holds the rules in code and rebuilds the draft files from such a cache.
+
+### What else is in the rules
 
 - `nrcheck` never takes a draft by default: only with `-include-draft` and the draft's `-id`, at the same pace.
-- Addresses in access networks (`residential-or-cpe`) are never listed, not even as drafts, nor those of state bodies
-  (`state: true` in `data/as-kinds.yaml`, such as AS207966 AO "State Technical Service", Kazakhstan). `nrcheck
-  validate` enforces both.
+- **Access providers' ASes are not dropped.** `data/as-kinds.yaml` is only a hint about an AS (`isp`, `isp-infra`,
+  `hosting`, `enterprise`, `unknown`, and PeeringDB's `info_type` where the network is listed); it never drops an
+  address and never decides a class. Before 2026-12-06 whole ASes marked `residential-or-cpe` were dropped, and with
+  them most of what the scanner found in Russia, Kazakhstan, Kyrgyzstan and Uzbekistan.
+- Addresses of state bodies (`state: true` in `data/as-kinds.yaml`, such as AS207966 AO "State Technical Service",
+  Kazakhstan) are never listed. `nrcheck validate` enforces this.
 - A draft moves to `resolvers.yaml` only with a documented operator source, or after measurements from several places
   show it is a stable service meant for the public.
 - A scanner's list is used only where its terms allow copying it. wirewiki's terms forbid scraping, so its pages are
@@ -85,20 +136,26 @@ So:
 
 The drafts today come from [trickest/resolvers](https://github.com/trickest/resolvers) (MIT) at commit
 [`6047aa832a85`](https://github.com/trickest/resolvers/blob/6047aa832a85852caa6ec7d0c2e071bd823a749e/resolvers.txt)
-(2026-10-16): its addresses in the five countries by DB-IP IP to Country Lite (2026-11-01), each AS put in a kind by
-`data/as-kinds.yaml`. What came of them:
+(2026-10-16): its addresses in the five countries by DB-IP IP to Country Lite (2026-11-01), classified on
+2026-12-06. What came of them:
 
-| Country | In the list | Drafts: hosting | isp-infra | unknown | Left out: residential-or-cpe | state bodies | already curated |
-|---|---|---|---|---|---|---|---|
-| ru | 984 | 50 | 15 | 48 | 857 | 8 | 6 |
-| cn | 91 | 87 | 0 | 0 | 1 | 0 | 3 |
-| kz | 15 | 1 | 1 | 0 | 13 | 0 | 0 |
-| kg | 14 | 0 | 0 | 0 | 14 | 0 | 0 |
-| uz | 14 | 0 | 0 | 0 | 14 | 0 | 0 |
+| Country | In the list | isp-resolver | isp-infra | business | hosting | unknown | Listed (drafts) | cpe (not listed) | State bodies (not listed) | Already curated |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ru | 984 | 8 | 3 | 177 | 42 | 550 | 780 | 190 | 8 | 6 |
+| cn | 91 | 2 | 0 | 0 | 86 | 0 | 88 | 0 | 0 | 3 |
+| kz | 15 | 0 | 0 | 1 | 1 | 13 | 15 | 0 | 0 | 0 |
+| kg | 14 | 0 | 0 | 0 | 0 | 6 | 6 | 8 | 0 | 0 |
+| uz | 14 | 0 | 0 | 2 | 0 | 11 | 13 | 1 | 0 | 0 |
+
+Before 2026-12-06 the drafts kept 113 addresses in Russia, 87 in China, 2 in Kazakhstan and none in Kyrgyzstan or Uzbekistan: whole access ASes were dropped as `residential-or-cpe` (857, 1, 13, 14 and 14 addresses).
 
 The state bodies left out in Russia are universities, research and medical institutes and city administrations under
-state or municipal ownership; NSDI's own addresses are curated. Of China's drafts, 85 are other addresses in
-223.5.5.0/24 and 223.6.6.0/24, the networks of AliDNS's 223.5.5.5 and 223.6.6.6.
+state or municipal ownership; NSDI's own addresses are curated. A `cpe` count is the number of addresses with
+evidence of a subscriber line, not of open resolvers on subscribers' routers in general. Of China's drafts, 85 are other
+addresses in 223.5.5.0/24 and 223.6.6.0/24, the networks of AliDNS's 223.5.5.5 and 223.6.6.6. Most `unknown` addresses sit
+in a provider's address block whose registry entry names only the provider: no evidence of a subscriber line, so they
+stay listed. An address whose evidence shows a subscriber pool by any of the indicators below, and has no stronger fact
+behind another class, is `cpe` and is not listed.
 
 ## nrcheck
 

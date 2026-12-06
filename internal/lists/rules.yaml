@@ -1,0 +1,36 @@
+# The rules of class evidence that nrcheck validate and scripts/classify.py share (both read this file): what looks
+# like a natural person's name, and what marks a subscriber pool. A text matching the first is never written to a
+# draft; a listed draft whose evidence matches the second is refused unless a stronger fact backs its class.
+#
+# first_names: a token equal to one of these (letters only, any case) is a person's name
+first_names: [aleksandr, alexander, aleksey, alexey, alexei, sergey, sergei, andrey, andrei, dmitry, dmitriy, dmitri,
+  ivan, viktor, victor, evgeniy, evgeny, yevgeniy, nikolay, nikolai, anatoly, anatoliy, maksim, maxim, artem, artyom,
+  nikita, natalia, natalya, mikhail, michael, vladimir, igor, oleg, pavel, denis, roman, yuri, yury, yuriy, vasily,
+  vasiliy, konstantin, boris, gennady, gennadiy, stanislav, vitaly, vitaliy, valery, valeriy, leonid, ruslan, rustam,
+  olga, elena, yelena, tatiana, tatyana, irina, svetlana, marina, anna, maria, ekaterina, yekaterina, darya, daria,
+  julia, yulia, anton, kirill, egor, yegor, timur, zalim, khasan, ilya, ilia, petr, pyotr, peter, semen, semyon, gleb,
+  arkady, arkadiy, lev, александр, алексей, сергей, андрей, дмитрий, иван, виктор, евгений, николай, анатолий, максим,
+  артем, артём, никита, наталья, михаил, владимир, игорь, олег, павел, денис, роман, юрий, василий, константин,
+  борис, геннадий]
+# patronymic_suffixes: a token ending in one of these, with more before it, is a Russian patronymic
+patronymic_suffixes: [ovich, evich, ovna, evna, ichna, ович, евич, овна, евна, ична, ьич]
+# possessive_pattern: Petrov's PPPoE clients
+possessive_pattern: "\\b[A-Z][a-z]{3,}'s\\b"
+# entrepreneur_pattern: an individual entrepreneur (ИП, PE, FOP) in a netname, descr or AS name
+entrepreneur_pattern: "(?i)(individual entrepreneur|private entrepreneur|sole proprietor|^(pe|fop|ie|ip|ип|чп)[\\s_-]|[\\s_-](pe|fop|ие|ип)$|^ip[a-z]{5,}$)"
+# surname_suffixes: a PTR host label (not its domain) of six letters or more ending in one of these may be a surname
+# (ivanov-home.isp.ru); surname_stoplist are words that end so and are not
+surname_suffixes: [ov, ev, ova, eva, in, ina, sky, skiy, skaya, enko, yan, yuk]
+surname_stoplist: [admin, login, origin, cabin, plugin, kremlin, berlin, domain, vlan, router, gateway, intranet, linux,
+  window, moscow, vladimir, mikrotik, netmask, lokalin, cisco, fastin, nginx, ubuntu, debian, plesk, mailin, proxy]
+# subscriber_tokens: a token of an evidence value that marks a subscriber pool. subscriber_prefixes: a token that
+# starts so. subscriber_phrases: words that follow each other (any case)
+subscriber_tokens: [pppoe, ppp, dsl, adsl, xdsl, vdsl, sdsl, dhcp, dynamic, dyn, dialup, broadband, bbcustomer, ftth,
+  fttb, fttx, gpon, abon, subscriber, subscribers, cpe, docsis]
+subscriber_prefixes: [abonent, абонент]
+subscriber_phrases: ["home users", "private person"]
+# legal_forms: a token that makes a text a company's: a first name beside one is a brand, not a person ("LTD Darya")
+legal_forms: [ltd, llc, ooo, jsc, ojsc, cjsc, pjsc, zao, oao, ao, company, limited, ооо, зао, оао, пао, ао]
+# business_markers: a token that says an inetnum is a company's pool; with it a subscriber-pool word is not enough to
+# drop a business ("FTTB-Moscow-Legal-POOL")
+business_markers: [legal, business, b2b, corporate, corp, юридических]

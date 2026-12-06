@@ -58,6 +58,8 @@ type Entry struct {
 	ID           string        `json:"id"`
 	Measurements []Measurement `json:"measurements"`
 	Operator     string        `json:"operator"`
+	// Tier: isp, national or global; proposed 2026-12-06 (docs/RELEASES.md §2.4), additive: a reader ignores it
+	Tier string `json:"tier"`
 }
 
 // Endpoint is one way to reach the service. udp and tcp: IP literals and a port. dot: the host (SNI), the port and
@@ -166,7 +168,7 @@ func Build(root string) ([]byte, []string, error) {
 				asn = []int{}
 			}
 			d.Resolvers = append(d.Resolvers, Entry{ASN: slices.Compact(asn), Country: list, Endpoints: eps,
-				Filtering: r.Filtering, ID: r.ID, Measurements: ms, Operator: r.Operator})
+				Filtering: r.Filtering, ID: r.ID, Measurements: ms, Operator: r.Operator, Tier: r.Tier})
 			in[list+"/"+r.ID] = true
 		}
 	}

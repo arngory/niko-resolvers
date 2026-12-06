@@ -32,6 +32,7 @@ resolvers:
       - tls: dns.alidns.com
     access: public
     filtering: unknown
+    tier: national
     sources:
       - url: https://help.aliyun.com/dns/public-dns-free-version-access-speed-limit-notification
         kind: operator-doc
@@ -65,6 +66,7 @@ resolvers:
       - tls: dot.pub
     access: public
     filtering: unknown
+    tier: national
     sources:
       - url: https://docs.dnspod.com/public-dns/public-dns-introduction/
         kind: operator-doc
@@ -86,6 +88,7 @@ resolvers:
       - https: https://doh.360.cn/dns-query
     access: public
     filtering: unknown
+    tier: national
     sources:
       - url: https://xywork.work/archives/doh.html
         kind: first-hand
@@ -104,6 +107,7 @@ resolvers:
       - udp: 101.226.4.6
     access: unknown
     filtering: unknown
+    tier: national
     sources:
       - url: https://enterno.io/articles/public-dns-from-moscow-858-measurements
         kind: first-hand
@@ -119,6 +123,7 @@ resolvers:
       - tcp: 114.114.114.114
     access: public
     filtering: unknown
+    tier: national
     sources:
       - url: https://enterno.io/articles/public-dns-from-moscow-858-measurements
         kind: first-hand
@@ -140,6 +145,7 @@ resolvers:
       - udp: 210.2.4.8
     access: public
     filtering: unknown
+    tier: national
     sources:
       - url: https://enterno.io/articles/public-dns-from-moscow-858-measurements
         kind: first-hand
@@ -159,6 +165,7 @@ resolvers:
       - udp: 180.76.76.76
     access: public
     filtering: unknown
+    tier: national
     sources:
       - url: https://enterno.io/articles/public-dns-from-moscow-858-measurements
         kind: first-hand
@@ -179,6 +186,7 @@ resolvers:
       - udp: 202.96.209.5
     access: unknown
     filtering: unknown
+    tier: isp
     sources: &aliyun-old
       - url: https://developer.aliyun.com/article/416004
         kind: secondhand
@@ -194,6 +202,7 @@ resolvers:
       - udp: 202.106.0.20
     access: unknown
     filtering: unknown
+    tier: isp
     sources: *aliyun-old
     notes: The old list says Beijing Telecom; the address is in China Unicom Beijing's AS4808.
 excluded:
