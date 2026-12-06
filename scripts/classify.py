@@ -286,13 +286,14 @@ def _classify(row, reg, ptr, org, kinds, pdb, date):
         return done("hosting", lead="descr")
     if hint == "hosting":
         return done("hosting", ("as-kinds", "kind", "hosting"))
-    # 5. a natural person's subscriber line: only with evidence
+    # 5. a subscriber line or pool, with evidence. Not who the subscriber is: a proven natural person's line would be
+    # cpe, which is never listed
     # a person's assignment is a subscriber's line only when it is small and the AS is not that person's own: a person
     # who runs a small ISP holds its whole pool
     if reg_person:
-        return done("cpe", lead="descr")
+        return done("subscriber", lead="descr")
     if any(is_subscriber_token(t) for t in ptoks):
-        return done("cpe", lead="ptr")
+        return done("subscriber", lead="ptr")
     # 6. the AS is a backbone or transit network, as the maintainers read it
     if hint == "isp-infra" and ak.get("note") and "backbone" in ak["note"]:
         return done("isp-infra", ("as-kinds", "kind", "isp-infra: " + ak["note"]))
@@ -302,18 +303,18 @@ def _classify(row, reg, ptr, org, kinds, pdb, date):
 
 
 def classify(row, reg, ptr, org, kinds, pdb, date):
-    """_classify, then the validator's fail-closed rule: a listed class whose evidence shows a subscriber pool is cpe,
-    unless a stronger named fact backs it (an isp-resolver or isp-infra with a PTR; a business that says legal,
+    """_classify, then the validator's fail-closed rule: a listed class whose evidence shows a subscriber pool is
+    subscriber, unless a stronger named fact backs it (an isp-resolver or isp-infra with a PTR; a business that says legal,
     business, b2b or corporate). lists.subscriberPool is the same rule in Go."""
     cls, ev = _classify(row, reg, ptr, org, kinds, pdb, date)
-    if cls == "cpe":
+    if cls == "subscriber":
         return cls, ev
     if cls in ("isp-resolver", "isp-infra") and any(e["field"] == "ptr" for e in ev):
         return cls, ev
     if cls == "business" and any(t in RULES["business_markers"] for e in ev for t in letter_tokens(e["value"])):
         return cls, ev
     if any(subscriber_indicator(e["value"]) for e in ev):
-        return "cpe", ev
+        return "subscriber", ev
     return cls, ev
 
 
@@ -328,7 +329,7 @@ def main():
     ap.add_argument("--root", required=True)
     ap.add_argument("--addrs", required=True)
     ap.add_argument("--date", required=True)
-    ap.add_argument("--out-table", help="write every address with its class (cpe included) as TSV here")
+    ap.add_argument("--out-table", help="write every address with its class as TSV here")
     a = ap.parse_args()
     kinds = load_kinds(a.root)
     rows = [l.rstrip("\n").split("\t") for l in open(a.addrs)]
@@ -357,8 +358,6 @@ def main():
         cls, ev = classify(row, reg, ptr, info.get("org", ""), kinds, pdb, a.date)
         counts[cc][cls] += 1
         table.append((cc, ip, asn, cls, ";".join(f'{e["field"]}={e["value"]}' for e in ev)))
-        if cls == "cpe":
-            continue
         shown_org = ak["name"] if ak.get("person") else as_org
         drafts[cc].append((asn, ipaddress.ip_address(ip), ip, shown_org, cls, ev))
     if missing:
@@ -375,8 +374,8 @@ def main():
              "# they are apart: an open resolver found by scanning is often someone's misconfigured machine, they die and",
              "# change often, and some may be honeypots. nrcheck takes a draft only with -include-draft and its -id.",
              f"# From trickest/resolvers (MIT) at commit {COMMIT[:12]} ({SEEN}); country and AS by DB-IP Lite. Every address",
-             "# is here with the class its evidence gives, except those of class cpe (a natural person's subscriber line,",
-             "# with evidence) and of state bodies. An AS's kind (data/as-kinds.yaml) never drops an address. The evidence",
+             "# is here with the class its evidence gives, except those of state bodies. Class subscriber means the evidence",
+             "# shows a subscriber line or pool, not who the subscriber is. An AS's kind (data/as-kinds.yaml) never drops an address. The evidence",
              "# is quoted from RIPE DB or APNIC (the inetnum), ipinfo (the PTR) and data/as-kinds.yaml, read on the date",
              "# it gives. One line per address, by AS number.",
              f"country: {cc}", "status: draft", "resolvers:"]

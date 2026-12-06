@@ -2,8 +2,8 @@
 # they are apart: an open resolver found by scanning is often someone's misconfigured machine, they die and
 # change often, and some may be honeypots. nrcheck takes a draft only with -include-draft and its -id.
 # From trickest/resolvers (MIT) at commit 6047aa832a85 (2026-10-16); country and AS by DB-IP Lite. Every address
-# is here with the class its evidence gives, except those of class cpe (a natural person's subscriber line,
-# with evidence) and of state bodies. An AS's kind (data/as-kinds.yaml) never drops an address. The evidence
+# is here with the class its evidence gives, except those of state bodies. Class subscriber means the evidence
+# shows a subscriber line or pool, not who the subscriber is. An AS's kind (data/as-kinds.yaml) never drops an address. The evidence
 # is quoted from RIPE DB or APNIC (the inetnum), ipinfo (the PTR) and data/as-kinds.yaml, read on the date
 # it gives. One line per address, by AS number.
 country: cn

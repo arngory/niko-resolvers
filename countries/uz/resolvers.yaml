@@ -13,5 +13,5 @@ also:
   - ru/yandex-basic
 resolvers: []
 excluded:
-  - name: open resolvers of trickest/resolvers with evidence of a natural person's subscriber line
-    reason: 1 of the 14, by a pool word in the registry (README «Draft lists»); the other 13 are in draft-scanned.yaml
+  - name: open resolvers of trickest/resolvers that are a proven natural person's subscriber line (class cpe)
+    reason: none proven; all 14 of trickest/resolvers are in draft-scanned.yaml, 1 of them as class subscriber (a pool word in the registry, README «Draft lists»)

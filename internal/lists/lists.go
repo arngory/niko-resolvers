@@ -111,8 +111,9 @@ type Draft struct {
 	Address string `yaml:"address"`
 	ASN     int    `yaml:"asn"`
 	ASOrg   string `yaml:"as_org"`
-	// Class is what the address is, by the evidence below: isp-resolver, isp-infra, business, hosting or unknown. cpe
-	// (a natural person's subscriber line) never gets into a draft. The AS's kind in data/as-kinds.yaml is a hint
+	// Class is what the address is, by the evidence below: isp-resolver, isp-infra, business, hosting, subscriber
+	// or unknown. subscriber: the evidence shows a subscriber line or pool, not who the subscriber is. cpe (a proven
+	// natural person's subscriber line) never gets into a draft. The AS's kind in data/as-kinds.yaml is a hint
 	// for a maintainer and never decides a class.
 	Class string `yaml:"class"`
 	// Evidence is what a public registry, a PTR record or the AS table says that puts the address in its class;
@@ -172,7 +173,7 @@ var (
 	// peeringDBTypes are the info_type values PeeringDB uses
 	peeringDBTypes = []string{"NSP", "Content", "Cable/DSL/ISP", "Enterprise", "Educational/Research", "Non-Profit",
 		"Route Server", "Network Services", "Route Collector", "Government"}
-	draftClass = []string{"isp-resolver", "isp-infra", "business", "hosting", "unknown"}
+	draftClass = []string{"isp-resolver", "isp-infra", "business", "hosting", "subscriber", "unknown"}
 	// evidenceSources are where evidence is read from
 	evidenceSources = []string{"ripe-db", "apnic-rdap", "ipinfo", "peeringdb", "as-kinds"}
 
@@ -763,14 +764,14 @@ func checkDrafts(cc string, f *DraftFile, kinds map[int]ASKind) []error {
 		}
 		switch {
 		case d.Class == "cpe":
-			bad("%s: class cpe (a natural person's subscriber line) is never listed, not even as a draft", at)
+			bad("%s: class cpe (a proven natural person's subscriber line) is never listed, not even as a draft; a subscriber line or pool is class subscriber", at)
 		case !slices.Contains(draftClass, d.Class):
 			bad("%s: class %q: a draft is one of %v", at, d.Class, draftClass)
 		case d.Class != "unknown" && len(d.Evidence) == 0:
 			bad("%s: class %s needs evidence; with none the class is unknown", at, d.Class)
 		}
 		if v, bad2 := subscriberPool(d); bad2 {
-			bad("%s: evidence %q shows a subscriber pool: a listed draft needs stronger evidence for its class, otherwise it is cpe and stays out", at, v)
+			bad("%s: evidence %q shows a subscriber pool: the class is subscriber, unless stronger evidence backs another", at, v)
 		}
 		if LooksLikePerson("as_org", d.ASOrg) {
 			bad("%s: as_org looks like a natural person's name", at)
@@ -828,10 +829,13 @@ func checkEvidence(e Evidence) []error {
 	return errs
 }
 
-// subscriberPool: a listed draft whose evidence shows a subscriber pool is refused (fail closed), unless a stronger
-// named fact backs its class: an isp-resolver or isp-infra with a PTR that says what the host is, or a business
+// subscriberPool: a listed draft whose evidence shows a subscriber pool must be of class subscriber (fail closed),
+// unless a stronger named fact backs its class: an isp-resolver or isp-infra with a PTR that says what the host is, or a business
 // whose evidence says legal, business, b2b or corporate.
 func subscriberPool(d Draft) (string, bool) {
+	if d.Class == "subscriber" {
+		return "", false
+	}
 	if d.Class == "business" && slices.ContainsFunc(d.Evidence, func(e Evidence) bool {
 		return slices.ContainsFunc(letterTokens(e.Value), func(t string) bool { return slices.Contains(rules.BusinessMarkers, t) })
 	}) {

@@ -170,6 +170,7 @@ func TestBadEntries(t *testing.T) {
 func TestBadDrafts(t *testing.T) {
 	for _, tc := range []struct{ name, from, to, want string }{
 		{"cpe", "class: hosting", "class: cpe", "never listed"},
+		{"cpe with subscriber evidence", "class: hosting\n    evidence:\n      - {source: as-kinds, field: kind, value: hosting, date: 2026-12-05}\n      - {source: ripe-db, field: netname, value: EXAMPLE-HOSTING,", "class: cpe\n    evidence:\n      - {source: ripe-db, field: netname, value: PPPOE-POOL,", "never listed"},
 		{"no class", "class: hosting", "class: router", "a draft is one of"},
 		{"state", "asn: 64501\n    as_org: Example Hosting", "asn: 64503\n    as_org: Example State", "state body"},
 		{"no evidence", "    evidence:\n      - {source: as-kinds, field: kind, value: hosting, date: 2026-12-05}\n      - {source: ripe-db, field: netname, value: EXAMPLE-HOSTING, date: 2026-12-05}\n", "", "needs evidence"},
@@ -190,6 +191,8 @@ func TestBadDrafts(t *testing.T) {
 		{"broadband customers", "value: EXAMPLE-HOSTING", "value: Dynamic IP Pool for broadband customers", "subscriber pool"},
 		{"home users", "value: EXAMPLE-HOSTING", "value: home users of the town", "subscriber pool"},
 		{"абонент", "value: EXAMPLE-HOSTING", "value: пул абонентов", "subscriber pool"},
+		{"pool evidence with class unknown", "class: hosting\n    evidence:\n      - {source: as-kinds, field: kind, value: hosting, date: 2026-12-05}\n      - {source: ripe-db, field: netname, value: EXAMPLE-HOSTING,", "class: unknown\n    evidence:\n      - {source: ripe-db, field: netname, value: PPPOE-POOL,", "class is subscriber"},
+		{"subscriber needs evidence", "    evidence:\n      - {source: as-kinds, field: kind, value: hosting, date: 2026-12-05}\n      - {source: ripe-db, field: netname, value: EXAMPLE-HOSTING, date: 2026-12-05}\n", "", "needs evidence"},
 		{"private person as evidence of a listed draft", "value: EXAMPLE-HOSTING", "value: \"registry: assigned to a private person\"", "subscriber pool"},
 		{"not a draft", "    status: draft", "    status: curated", "status must be draft"},
 		{"no scanner", "type: scanner", "type: friend", "source.type"},
@@ -329,6 +332,23 @@ func TestDraftAllowed(t *testing.T) {
 	bad := strings.Replace(resolver, "      - {source: ipinfo, field: ptr, value: ns1.example.test, date: 2026-12-05}\n", "", 1)
 	if _, err := Load(writeRepo(t, goodEntry, bad)); err == nil || !strings.Contains(err.Error(), "subscriber pool") {
 		t.Fatalf("err %v", err)
+	}
+}
+
+// Class subscriber is the one class that carries pool evidence without a stronger fact, the person placeholder too;
+// the same evidence under class unknown or hosting is refused.
+func TestDraftSubscriber(t *testing.T) {
+	for _, ev := range []string{"PPPOE-POOL", "xDSL customers", "\"registry: assigned to a private person\""} {
+		d := strings.Replace(strings.Replace(goodDraft, "class: hosting", "class: subscriber", 1), "value: EXAMPLE-HOSTING", "value: "+ev, 1)
+		if _, err := Load(writeRepo(t, goodEntry, d)); err != nil {
+			t.Errorf("subscriber with %s: %v", ev, err)
+		}
+		for _, cls := range []string{"unknown", "hosting"} {
+			d := strings.Replace(strings.Replace(goodDraft, "class: hosting", "class: "+cls, 1), "value: EXAMPLE-HOSTING", "value: "+ev, 1)
+			if _, err := Load(writeRepo(t, goodEntry, d)); err == nil || !strings.Contains(err.Error(), "class is subscriber") {
+				t.Errorf("%s with %s: err %v", cls, ev, err)
+			}
+		}
 	}
 }
 
