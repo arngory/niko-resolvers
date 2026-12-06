@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -149,21 +151,24 @@ sessions:
     minutes: 10
     rate_qps: 30
   - entry: global/g
+    endpoint: udp://203.0.113.53:53
     engine: slipstream
     ok: true
     minutes: 5
     rate_qps: 20
     throttled: true
   - entry: global/g
+    endpoint: udp://203.0.113.53:53
     engine: masterdns
     ok: false
     minutes: 5
 `)
 	// each of these entries has alice's OK session and one more that must not count with it
+	entryN := map[string]string{"two-as": "9", "same-as": "10", "unregistered": "11", "bad-as": "12"}
 	session := func(date, vantage string, ids ...string) string {
 		s := "schema: 1\ndate: " + date + "\nvantage: " + vantage + "\nsessions:\n"
 		for _, id := range ids {
-			s += "  - {entry: ru/" + id + ", engine: dnstt, ok: true, minutes: 3}\n"
+			s += "  - {entry: ru/" + id + ", endpoint: \"udp://192.0.2." + entryN[id] + ":53\", engine: dnstt, ok: true, minutes: 3}\n"
 		}
 		return s
 	}
@@ -182,6 +187,7 @@ date: 2026-12-04
 vantage: {country: kz, kind: mobile, label: carol, asn: 64503}
 sessions:
   - entry: global/g
+    endpoint: udp://203.0.113.53:53
     engine: dnstt
     ok: true
     minutes: 3
@@ -362,13 +368,98 @@ func TestBuildRefusesNameForUDP(t *testing.T) {
 	}
 }
 
+// a build never writes what the reader's strict reading refuses (docs/RELEASES.md §2.2)
+func TestEndpointCheck(t *testing.T) {
+	for name, e := range map[string]Endpoint{
+		"udp without address": {Transport: "udp", Port: 53, V4: []string{}, V6: []string{}},
+		"tcp without address": {Transport: "tcp", Port: 53},
+		"negative port":       {Transport: "udp", Port: -1, V4: []string{"192.0.2.1"}, V6: []string{}},
+		"port over 65535":     {Transport: "dot", Port: 65536, V4: []string{}, V6: []string{}},
+		"dot without port":    {Transport: "dot", Host: "dot.example.test", V4: []string{}, V6: []string{}},
+		"doh over http":       {Transport: "doh", URL: "http://doh.example.test/dns-query", V4: []string{}, V6: []string{}},
+		"doh without url":     {Transport: "doh", V4: []string{}, V6: []string{}},
+		"doh userinfo":        {Transport: "doh", Host: "doh.example.test", URL: "https://x/y@z?", V4: []string{}, V6: []string{}},
+		"doh other host":      {Transport: "doh", Host: "other.example.test", URL: "https://doh.example.test/dns-query", V4: []string{}, V6: []string{}},
+		"doh address, host":   {Transport: "doh", Host: "203.0.113.1", URL: "https://203.0.113.1/dns-query", V4: []string{}, V6: []string{}},
+		"doh private url":     {Transport: "doh", URL: "https://10.0.0.1/dns-query", V4: []string{}, V6: []string{}},
+		"dot bad host":        {Transport: "dot", Host: "dot_x.example.test", Port: 853, V4: []string{}, V6: []string{}},
+		"dot private host":    {Transport: "dot", Host: "192.168.0.1", Port: 853, V4: []string{}, V6: []string{}},
+		"udp with host":       {Transport: "udp", Host: "x.example.test", Port: 53, V4: []string{"192.0.2.1"}, V6: []string{}},
+		"udp without port":    {Transport: "udp", V4: []string{"192.0.2.1"}, V6: []string{}},
+		"unspecified":         {Transport: "udp", Port: 53, V4: []string{"0.0.0.0"}, V6: []string{}},
+		"loopback":            {Transport: "udp", Port: 53, V4: []string{"127.0.0.1"}, V6: []string{}},
+		"link-local v6":       {Transport: "tcp", Port: 53, V4: []string{}, V6: []string{"fe80::1"}},
+		"multicast":           {Transport: "udp", Port: 53, V4: []string{"224.0.0.251"}, V6: []string{}},
+		"RFC 1918":            {Transport: "udp", Port: 53, V4: []string{"172.16.0.1"}, V6: []string{}},
+		"ULA":                 {Transport: "udp", Port: 53, V4: []string{}, V6: []string{"fd12::1"}},
+		"CGNAT":               {Transport: "udp", Port: 53, V4: []string{"100.127.0.1"}, V6: []string{}},
+		"bootstrap, private":  {Transport: "dot", Host: "dot.example.test", Port: 853, V4: []string{"10.1.1.1"}, V6: []string{}},
+		"v4 in v6":            {Transport: "udp", Port: 53, V4: []string{}, V6: []string{"::ffff:192.0.2.1"}},
+		"v6 in v4":            {Transport: "udp", Port: 53, V4: []string{"2001:db8::1"}, V6: []string{}},
+	} {
+		if err := e.Check(); err == nil {
+			t.Errorf("%s: not refused", name)
+		}
+	}
+	// and the conversion, whatever the lists let through
+	for _, e := range []lists.Endpoint{{HTTPS: "http://doh.example.test/dns-query"}, {UDP: "192.0.2.1:0"}} {
+		r := lists.Resolver{ID: "x", Access: "public", Endpoints: []lists.Endpoint{e}}
+		if _, err := Endpoints(r); err == nil {
+			t.Errorf("%+v: not refused", e)
+		}
+	}
+	// the documentation ranges stay allowed, for test vectors
+	for _, good := range []Endpoint{
+		{Transport: "dot", Port: 853, V4: []string{}, V6: []string{}},
+		{Transport: "dot", Host: "dot.example.test", Port: 853, V4: []string{"198.51.100.1"}, V6: []string{"2001:db8::53"}},
+		{Transport: "udp", Port: 53, V4: []string{"192.0.2.1", "203.0.113.9"}, V6: []string{}},
+		{Transport: "doh", URL: "https://[2001:db8::1]:8443/dns-query", V4: []string{}, V6: []string{}},
+		{Transport: "doh", Host: "doh.example.test", URL: "https://doh.example.test/dns-query", V4: []string{"203.0.113.1"}, V6: []string{}},
+	} {
+		if err := good.Check(); err != nil {
+			t.Errorf("%+v: %v", good, err)
+		}
+	}
+}
+
+// the curated lists never hold what a reader refuses: validate and build both stop at it
+func TestBuildRefusesNonPublicAddressesAndOddURLs(t *testing.T) {
+	for from, to := range map[string]string{
+		"udp: 203.0.113.54\n":                                           "udp: 100.64.0.1\n",
+		"        ip: 203.0.113.56\n":                                    "        ip: 10.0.0.1\n",
+		"      - tls: 203.0.113.55\n":                                   "      - tls: 224.0.0.1\n",
+		"      - https: https://doh.example.test/dns-query\n":           "      - https: https://x/y@z?\n",
+		"      - https: https://doh.example.test/dns-query\n        ip": "      - https: https://127.0.0.1/dns-query\n        ip",
+	} {
+		root := fixture(t, allEntries)
+		path := filepath.Join(root, "global", "resolvers.yaml")
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), from) {
+			t.Fatalf("%q is not in the fixture", from)
+		}
+		os.WriteFile(path, []byte(strings.Replace(string(b), from, to, 1)), 0o644)
+		if _, _, err := Build(root); err == nil {
+			t.Errorf("%q: built", to)
+		}
+	}
+}
+
 func TestEndpoints(t *testing.T) {
-	b, _, err := Build(fixture(t, allEntries))
+	// all of an entry's endpoints, merged: what Build takes of them is the measured ones (below)
+	repo, err := lists.Load(fixture(t, allEntries))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := repo.Find("global", "g")
+	eps, err := Endpoints(r)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var d Data
-	json.Unmarshal(b, &d)
+	d.Resolvers = []Entry{{Endpoints: eps, ASN: r.ASN}}
 	got, _ := json.Marshal(d.Resolvers[0].Endpoints)
 	want := `[` +
 		`{"host":"doh.example.test","transport":"doh","url":"https://doh.example.test/dns-query","v4":["203.0.113.56"],"v6":[]},` +
@@ -379,8 +470,17 @@ func TestEndpoints(t *testing.T) {
 	if string(got) != want {
 		t.Errorf("endpoints\n%s\nwant\n%s", got, want)
 	}
-	if a := d.Resolvers[0].ASN; len(a) != 2 || a[0] != 64509 {
-		t.Errorf("asn %v: sorted", a)
+	// the build sorts the AS numbers
+	b, _, err := Build(fixture(t, allEntries))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var built Data
+	json.Unmarshal(b, &built)
+	for _, e := range built.Resolvers {
+		if e.ID == "g" && (len(e.ASN) != 2 || e.ASN[0] != 64509) {
+			t.Errorf("asn %v: sorted", e.ASN)
+		}
 	}
 }
 
@@ -404,8 +504,88 @@ func TestCanonicalRefuses(t *testing.T) {
 
 // The repository as it is builds.
 func TestRepository(t *testing.T) {
-	if _, _, err := Build("../.."); err != nil {
+	b, _, err := Build("../..")
+	if err != nil {
 		t.Fatal(err)
+	}
+	// the measurements of phase B (ru-hosting-1, 2026-12-05): six entries, and of each only the addresses a session
+	// named and carried
+	var d Data
+	if err := json.Unmarshal(b, &d); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, e := range d.Resolvers {
+		var s []string
+		for _, ep := range e.Endpoints {
+			s = append(s, ep.Transport+fmt.Sprint(ep.V4)+fmt.Sprint(ep.V6))
+		}
+		got[e.Country+"/"+e.ID] = strings.Join(s, " ")
+	}
+	want := map[string]string{
+		"global/cloudflare": "tcp[1.1.1.1][]",
+		"global/google":     "tcp[8.8.8.8][] udp[8.8.8.8][]",
+		"global/quad9":      "tcp[9.9.9.9][] udp[9.9.9.9][]",
+		"ru/msk-ix":         "tcp[62.76.76.62][] udp[62.76.76.62][]",
+		"ru/nsdi":           "tcp[195.208.4.1][] udp[195.208.4.1 195.208.5.1][]",
+		"ru/yandex-basic":   "tcp[77.88.8.1 77.88.8.8][] udp[77.88.8.1 77.88.8.8][]",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("entries and endpoints\n%v\nwant\n%v", got, want)
+	}
+}
+
+// Measurements are bound to endpoints: one added to a measured entry later is not published until a measurement
+// names it, and one a session names that the entry does not have is refused.
+func TestOnlyMeasuredEndpointsAreReleased(t *testing.T) {
+	build := func(ru string) Entry {
+		t.Helper()
+		b, _, err := Build(fixture(t, ru))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var d Data
+		json.Unmarshal(b, &d)
+		for _, e := range d.Resolvers {
+			if e.Country == "ru" && e.ID == "pub" {
+				return e
+			}
+		}
+		t.Fatal("ru/pub is not in the release")
+		return Entry{}
+	}
+	// ru/pub has one endpoint, measured; an attacker's second one, with another address and a DoH one, is not published
+	added := strings.Replace(allEntries, "      - udp: 192.0.2.1\n",
+		"      - udp: 192.0.2.1\n      - udp: 192.0.2.99\n      - tcp: 192.0.2.1\n      - https: https://added.example.test/dns-query\n", 1)
+	e := build(added)
+	got, _ := json.Marshal(e.Endpoints)
+	if want := `[{"port":53,"transport":"udp","v4":["192.0.2.1"],"v6":[]}]`; string(got) != want {
+		t.Errorf("endpoints of an entry with added ones: %s, want %s", got, want)
+	}
+	// and with none measured, the entry is left out
+	if got, err := endpointsOf("ru", lists.Resolver{ID: "x", Endpoints: []lists.Endpoint{{UDP: "192.0.2.1"}}}, map[string]bool{}); err != nil || len(got) != 0 {
+		t.Errorf("no measured endpoint: %v %v", got, err)
+	}
+	// a session names an endpoint the entry has not: validate refuses it
+	root := fixture(t, allEntries)
+	os.WriteFile(filepath.Join(root, "measurements/ru/2026-12-05-proj-1.tunnel.yaml"), []byte(`schema: 1
+date: 2026-12-05
+vantage: {country: ru, kind: hosting, label: proj-1}
+sessions:
+  - {entry: ru/pub, endpoint: "udp://192.0.2.99:53", engine: dnstt, ok: true, minutes: 3}
+`), 0o644)
+	if _, _, err := Build(root); err == nil || !strings.Contains(err.Error(), "has no endpoint") {
+		t.Errorf("a session of a foreign endpoint: %v", err)
+	}
+	// and one that names none
+	os.WriteFile(filepath.Join(root, "measurements/ru/2026-12-05-proj-1.tunnel.yaml"), []byte(`schema: 1
+date: 2026-12-05
+vantage: {country: ru, kind: hosting, label: proj-1}
+sessions:
+  - {entry: ru/pub, engine: dnstt, ok: true, minutes: 3}
+`), 0o644)
+	if _, _, err := Build(root); err == nil || !strings.Contains(err.Error(), "endpoint is required") {
+		t.Errorf("a session of no endpoint: %v", err)
 	}
 }
 
@@ -422,6 +602,7 @@ date: 2026-12-05
 vantage: `+vantage+`
 sessions:
   - entry: ru/spoof
+    endpoint: udp://192.0.2.8:53
     engine: dnstt
     ok: true
     minutes: 3
@@ -479,7 +660,7 @@ func TestNameNotContent(t *testing.T) {
 			root := fixture(t, allEntries)
 			parts := strings.Split(file, "|")
 			os.WriteFile(filepath.Join(root, parts[0]), []byte("schema: 1\ndate: "+parts[2]+"\nvantage: "+parts[1]+
-				"\nsessions:\n  - {entry: ru/unregistered, engine: dnstt, ok: true, minutes: 3}\n"), 0o644)
+				"\nsessions:\n  - {entry: ru/unregistered, endpoint: \"udp://192.0.2.11:53\", engine: dnstt, ok: true, minutes: 3}\n"), 0o644)
 			if _, _, err := Build(root); err == nil {
 				t.Error("validate took a file whose name and content differ")
 			}
