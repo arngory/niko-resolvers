@@ -548,13 +548,14 @@ built; moving to it is a change of that file.
 
 1. Actions, **Release**, **Run workflow**, on `main` (the only branch it runs from; a run of another is skipped).
    **`force`** is off: tick it only to release lists that are byte-identical to the last release's.
-2. The run waits for the owner's approval of the job in `resolvers-release`: review, **Approve and deploy**. The
+2. The run builds first, in a job without the environment, and then waits for the owner's approval of the job in
+   `resolvers-release`: review, **Approve and deploy**. The
    run's author cannot approve it.
-3. The job then, in `.github/scripts/release.sh`, one step each:
-   - **build:** the next version `N` (one above the highest `r1.*` tag, or 1); `nrcheck build -epoch 1 -version N
+3. The steps are `.github/scripts/release.sh`'s:
+   - **build**, in the first job, the only one that runs the repository's Go code: the next version `N` (one above the highest `r1.*` tag, or 1); `nrcheck build -epoch 1 -version N
      -built <the commit's time>`; it refuses an empty release (no resolver) and, without `force`, one whose
      `resolvers.json` is byte-identical to the last release's;
-   - **sign:** `manifest.json` with minisign, the prehashed `ED` form, trusted comment `niko-resolvers manifest
+   - **sign**, the first in the job with the keys: `manifest.json` with minisign, the prehashed `ED` form, trusted comment `niko-resolvers manifest
      r1.N`, from the two secrets, which only this step sees; it refuses a key that is not `keys/resolvers.pub`'s;
    - **mldsa:** the same file with ML-DSA-65, by raycontrol's `sigtool`, from the secret `RESOLVERS_MLDSA_SEED`, which
      only this step sees; it refuses a seed that is not `keys/resolvers.mldsa65.pub`'s. `sigtool` is built in a job of

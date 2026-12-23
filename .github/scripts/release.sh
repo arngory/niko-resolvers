@@ -96,8 +96,21 @@ cmd_build() {
   git rev-parse HEAD > "$WORK/commit"
 }
 
+# what `build` left is this checkout's and whole: in release.yml it comes from another job, as an artifact
+check_built() {
+  local version dist
+  version="$(state version)" dist="$WORK/dist"
+  [[ "$version" =~ ^[1-9][0-9]{0,15}$ ]] || die "the version is not a canonical decimal"
+  [ "$(git rev-parse HEAD)" = "$(state commit)" ] || die "the checkout moved since the build"
+  [ "$(jq -r .epoch "$dist/manifest.json")" = "$EPOCH" ] || die "the manifest's epoch is not $EPOCH"
+  [ "$(jq -r .version "$dist/manifest.json")" = "$version" ] || die "the manifest's version is not $version"
+  [ "$(jq -r '.files[0].sha256' "$dist/manifest.json")" = "$(sha256sum "$dist/resolvers.json" | cut -d' ' -f1)" ] ||
+    die "the manifest does not hash resolvers.json"
+}
+
 cmd_sign() {
   [ -n "${MINISIGN_KEY:-}" ] || die "RESOLVERS_MINISING_KEY is not set in the environment resolvers-release: nothing signed"
+  check_built
   local version dist id pinned
   version="$(state version)"
   dist="$WORK/dist"
@@ -162,12 +175,8 @@ cmd_publish() {
   files=(resolvers.json manifest.json "manifest.json.$id.minisig" manifest.json.minisig "$mldsa")
 
   # the signature and the manifest, checked before anything is committed
-  [ "$(git rev-parse HEAD)" = "$commit" ] || die "the checkout moved since the build"
+  check_built
   [ -z "$(git status --porcelain)" ] || die "the checkout is not clean"
-  [ "$(jq -r .epoch "$dist/manifest.json")" = "$EPOCH" ] || die "the manifest's epoch is not $EPOCH"
-  [ "$(jq -r .version "$dist/manifest.json")" = "$version" ] || die "the manifest's version is not $version"
-  [ "$(jq -r '.files[0].sha256' "$dist/manifest.json")" = "$(sha256sum "$dist/resolvers.json" | cut -d' ' -f1)" ] ||
-    die "the manifest does not hash resolvers.json"
   verify_signature "$dist/manifest.json" "$dist/manifest.json.$id.minisig"
   cmp "$dist/manifest.json.minisig" "$dist/manifest.json.$id.minisig"
   verify_mldsa "$dist/manifest.json" "$dist/manifest.json.$id.minisig" "$dist/$mldsa"
