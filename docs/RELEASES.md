@@ -570,10 +570,10 @@ Choices where this section was open: the tag is pushed with `RESOLVERS_TAG_TOKEN
 job alone) if not, which works until the ruleset «who creates release tags» is on. The key's password and key are
 secrets of the environment, as in way 1; the job fails with a message naming the secret when the key is missing.
 
-**The dry run.** `checks.yml`, job «Release dry run», runs the same three steps on every pull request and push to
-`main` with a key of epoch 0 made in the job and a bare repository in a temporary directory as the remote
+**The dry run.** `checks.yml`, job «Release dry run», runs the same steps on every pull request and push to
+`main` with keys of epoch 0 made in the job and a bare repository in a temporary directory as the remote
 (`.github/scripts/release-dry-run.sh`). It releases twice (`r0.1`, then `r0.2` with `force`) and checks: the same
-lists are refused without `force`; the release commit is the built commit plus the four files and nothing else; the
+lists are refused without `force`; the release commit is the built commit plus the five files and nothing else; the
 tag is annotated and no branch exists; a key that is not the pinned one, a missing key and an empty release sign
 nothing. It has no secret and cannot reach the real repository's tags.
 
