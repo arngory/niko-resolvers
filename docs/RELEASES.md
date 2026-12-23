@@ -230,6 +230,10 @@ The build keeps every class, so a client can decide; Niko excludes `family` and 
 - The trusted comment is exactly **`niko-resolvers manifest r<E>.<N>`** (`niko-resolvers manifest r1.12`), the tag
   name with the manifest's own `epoch` and `version`: a signature of one release cannot pass for another, nor for a
   niko-routes manifest.
+- **A second signature, ML-DSA-65** (hybrid-sig-v1, step 1): `manifest.json.<ML-DSA key ID>.mldsa65`, the ID in 16
+  lower-case hex digits, the first 8 bytes of the SHA-256 of the raw public key `keys/resolvers.mldsa65.pub`. It is
+  over the same bytes and the same trusted comment. A reader that pins no such key does not look for the file; one that
+  does refuses a file that does not hold, and in step 1 still takes a release without the file (those before it).
 
 ### 3.2. One key, no timestamp, no expiry
 
@@ -519,8 +523,8 @@ Only a release workflow tags, and only after the owner approves the run:
 - it builds from a commit of `main`: `nrcheck build -o out -epoch <E> -version <N> -built <the commit's time>`, `N`
   one above the highest `r<E>.*` tag (versions need not be consecutive, but are);
 - it signs (below), makes the release commit (§1) with `manifest.json`, `manifest.json.<key ID>.minisig`, its copy
-  `manifest.json.minisig` and `resolvers.json`, checks the signature against `keys/resolvers.pub`, and pushes only the
-  tag `r<E>.<N>`;
+  `manifest.json.minisig`, `manifest.json.<ML-DSA key ID>.mldsa65` and `resolvers.json`, checks both signatures against
+  `keys/resolvers.pub` and `keys/resolvers.mldsa65.pub`, and pushes only the tag `r<E>.<N>`;
 - it pushes the tag with its own GitHub App or token, the bypass actor of §8.3, not with `GITHUB_TOKEN`: a ruleset
   cannot tell one workflow's `GITHUB_TOKEN` from another's.
 
@@ -552,7 +556,10 @@ built; moving to it is a change of that file.
      `resolvers.json` is byte-identical to the last release's;
    - **sign:** `manifest.json` with minisign, the prehashed `ED` form, trusted comment `niko-resolvers manifest
      r1.N`, from the two secrets, which only this step sees; it refuses a key that is not `keys/resolvers.pub`'s;
-   - **publish:** checks the signature against `keys/resolvers.pub`, makes the release commit (§1) as
+   - **mldsa:** the same file with ML-DSA-65, by raycontrol's `sigtool`, from the secret `RESOLVERS_MLDSA_SEED`, which
+     only this step sees; it refuses a seed that is not `keys/resolvers.mldsa65.pub`'s. `sigtool` is built in a job of
+     its own, without the environment and its secrets, from a pinned commit, and taken by its SHA-256;
+   - **publish:** checks both signatures against `keys/`, makes the release commit (§1) as
      `github-actions[bot]` on a detached HEAD, pushes only the annotated tag `r1.N`, and reads it back: the tag
      peels to that commit, no branch holds it, the signature of the tag's own `manifest.json` verifies.
 4. The epoch (1) is fixed in `release.yml`: changing it is a code change, with a new key (§3.3).
