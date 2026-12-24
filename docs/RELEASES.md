@@ -231,7 +231,7 @@ The build keeps every class, so a client can decide; Niko excludes `family` and 
   name with the manifest's own `epoch` and `version`: a signature of one release cannot pass for another, nor for a
   niko-routes manifest.
 - **A second signature, ML-DSA-65** (hybrid-sig-v1, step 1): `manifest.json.<ML-DSA key ID>.mldsa65`, the ID in 16
-  lower-case hex digits, the first 8 bytes of the SHA-256 of the raw public key `keys/resolvers.mldsa65.pub`. It is
+  lower-case hex digits, the first 8 bytes of the SHA-256 of the raw public key `keys/resolvers.mldsa65.pub` (epoch 1: `9adea3d727449c92`). It is
   over the same bytes and the same trusted comment. A reader that pins no such key does not look for the file; one that
   does refuses a file that does not hold, and in step 1 still takes a release without the file (those before it).
 
