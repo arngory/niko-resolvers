@@ -4,25 +4,30 @@
 #
 #   release.sh build    the next version, the files, and the refusals (an empty release, one the last repeats)
 #   release.sh sign     manifest.json signed with the key from MINISIGN_KEY and MINISIGN_PASSWORD
-#   release.sh publish  the signature checked against the pinned key, the release commit, the annotated tag pushed
+#   release.sh mldsa    manifest.json signed with ML-DSA-65 too (hybrid-sig-v1), with the seed from MLDSA_SEED
+#   release.sh publish  the signatures checked against the pinned key, the release commit, the annotated tag pushed
 #                       and read back
 #
-# Three steps, not one process: the key is in the environment of `sign` alone, so the Go build and everything else
-# runs without it. The script never prints the key, the password or the token, and never runs with `set -x`.
+# Steps, not one process: each key is in the environment of its own step alone, so the Go build and everything else
+# runs without them. The script never prints a key, the password or the token, and never runs with `set -x`.
 #
 # Environment (what is not named here is not read):
 #   EPOCH       the key's epoch: 1 for a release; 0 only in the dry run, with a key made on the spot
 #   WORK        a directory outside the checkout for the files and the state between steps
 #   REMOTE      where the tags are listed and the tag pushed: the repository's URL; the dry run's is a local file URL
 #   PUB         the pinned public key: keys/resolvers.pub (the dry run's is its own)
+#   MLDSA_PUB   the ML-DSA-65 one paired with it: keys/resolvers.mldsa65.pub (the dry run's is its own)
+#   SIGTOOL     (mldsa, publish) build-sigtool.sh's program
 #   ROOT        the checkout nrcheck builds from (default .)
 #   FORCE       "true" to release lists byte-identical to the last release's
 #   MINISIGN_KEY, MINISIGN_PASSWORD   (sign) the secret key file, whole, and its password (empty for no password)
+#   MLDSA_SEED  (mldsa) the seed file sigtool keygen wrote, whole
 #   PUSH_TOKEN  (publish) the token that pushes the tag; empty for a remote that needs none
 set -euo pipefail
 
 : "${EPOCH:?EPOCH is not set}" "${WORK:?WORK is not set}" "${REMOTE:?REMOTE is not set}"
 PUB="${PUB:-keys/resolvers.pub}"
+MLDSA_PUB="${MLDSA_PUB:-keys/resolvers.mldsa65.pub}"
 ROOT="${ROOT:-.}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -44,6 +49,20 @@ verify_signature() {
   out="$(minisign -Vm "$manifest" -x "$sig" -P "$(sed -n 2p "$PUB")")" || die "$sig does not verify against $PUB"
   printf '%s\n' "$out" | grep -Fqx "Trusted comment: niko-resolvers manifest r${EPOCH}.$(state version)" ||
     die "$sig: the trusted comment is not this release's"
+}
+
+# both signatures of manifest.json $1, the minisign one in file $2, the ML-DSA-65 one in file $3, by the pinned keys. A
+# release without the second would be read on minisign alone, and nobody would hear of it: its absence is an error
+verify_mldsa() {
+  "${SIGTOOL:?SIGTOOL is not set}" verify -minisign-pub "$PUB" -pub "$MLDSA_PUB" -require -minisig "$2" -mldsa65 "$3" "$1"
+}
+
+# the ID of the key that made the ML-DSA-65 signature $1: its second line, which the signature covers
+mldsa_id() {
+  local id
+  id="$(sed -n '2s/^key: //p' "$1")"
+  [[ "$id" =~ ^[0-9a-f]{16}$ ]] || die "$1 names no key ID"
+  printf '%s' "$id"
 }
 
 cmd_build() {
@@ -77,8 +96,21 @@ cmd_build() {
   git rev-parse HEAD > "$WORK/commit"
 }
 
+# what `build` left is this checkout's and whole: in release.yml it comes from another job, as an artifact
+check_built() {
+  local version dist
+  version="$(state version)" dist="$WORK/dist"
+  [[ "$version" =~ ^[1-9][0-9]{0,15}$ ]] || die "the version is not a canonical decimal"
+  [ "$(git rev-parse HEAD)" = "$(state commit)" ] || die "the checkout moved since the build"
+  [ "$(jq -r .epoch "$dist/manifest.json")" = "$EPOCH" ] || die "the manifest's epoch is not $EPOCH"
+  [ "$(jq -r .version "$dist/manifest.json")" = "$version" ] || die "the manifest's version is not $version"
+  [ "$(jq -r '.files[0].sha256' "$dist/manifest.json")" = "$(sha256sum "$dist/resolvers.json" | cut -d' ' -f1)" ] ||
+    die "the manifest does not hash resolvers.json"
+}
+
 cmd_sign() {
   [ -n "${MINISIGN_KEY:-}" ] || die "RESOLVERS_MINISING_KEY is not set in the environment resolvers-release: nothing signed"
+  check_built
   local version dist id pinned
   version="$(state version)"
   dist="$WORK/dist"
@@ -109,24 +141,45 @@ cmd_sign() {
   echo "signed manifest.json as r${EPOCH}.${version} with key $id"
 }
 
+cmd_mldsa() {
+  [ -n "${MLDSA_SEED:-}" ] || die "RESOLVERS_MLDSA_SEED is not set in the environment resolvers-release: nothing signed"
+  [ -f "$MLDSA_PUB" ] || die "$MLDSA_PUB is not there: nothing says which ML-DSA-65 key Niko pins"
+  local dist id
+  dist="$WORK/dist"
+  id="$("$here/minisign-keyid.sh" "$PUB")"
+  umask 077
+  # not local: the trap runs when the script exits
+  seed="$WORK/secret.seed" made="$WORK/manifest.mldsa65"
+  trap 'rm -f "$seed" "$made"' EXIT
+  printf '%s\n' "$MLDSA_SEED" > "$seed"
+  unset MLDSA_SEED
+  "${SIGTOOL:?SIGTOOL is not set}" sign -seed "$seed" -minisig "$dist/manifest.json.$id.minisig" -o "$made" "$dist/manifest.json"
+  # against the pinned key before it is one of the release's files
+  verify_mldsa "$dist/manifest.json" "$dist/manifest.json.$id.minisig" "$made" ||
+    die "RESOLVERS_MLDSA_SEED is not the seed of $MLDSA_PUB: nothing signed"
+  id="$(mldsa_id "$made")"
+  install -m 644 "$made" "$dist/manifest.json.$id.mldsa65"
+  printf '%s' "$id" > "$WORK/mldsa-id"
+  echo "signed manifest.json with ML-DSA-65 key $id"
+}
+
 cmd_publish() {
-  local version dist id tag rel files f
+  local version dist id mldsa tag rel files f
   version="$(state version)" dist="$WORK/dist"
   # not local: the trap runs when the script exits
   commit="$(state commit)"
   tag="r${EPOCH}.${version}"
   id="$("$here/minisign-keyid.sh" "$PUB")"
-  files=(resolvers.json manifest.json "manifest.json.$id.minisig" manifest.json.minisig)
+  [ -s "$WORK/mldsa-id" ] || die "manifest.json has no ML-DSA-65 signature"
+  mldsa="manifest.json.$(state mldsa-id).mldsa65"
+  files=(resolvers.json manifest.json "manifest.json.$id.minisig" manifest.json.minisig "$mldsa")
 
   # the signature and the manifest, checked before anything is committed
-  [ "$(git rev-parse HEAD)" = "$commit" ] || die "the checkout moved since the build"
+  check_built
   [ -z "$(git status --porcelain)" ] || die "the checkout is not clean"
-  [ "$(jq -r .epoch "$dist/manifest.json")" = "$EPOCH" ] || die "the manifest's epoch is not $EPOCH"
-  [ "$(jq -r .version "$dist/manifest.json")" = "$version" ] || die "the manifest's version is not $version"
-  [ "$(jq -r '.files[0].sha256' "$dist/manifest.json")" = "$(sha256sum "$dist/resolvers.json" | cut -d' ' -f1)" ] ||
-    die "the manifest does not hash resolvers.json"
   verify_signature "$dist/manifest.json" "$dist/manifest.json.$id.minisig"
   cmp "$dist/manifest.json.minisig" "$dist/manifest.json.$id.minisig"
+  verify_mldsa "$dist/manifest.json" "$dist/manifest.json.$id.minisig" "$dist/$mldsa"
 
   # the release is the built commit plus the files at its root; main never holds them. It is made on a detached
   # HEAD, never on a branch, and the checkout goes back to the built commit however this ends
@@ -168,10 +221,11 @@ cmd_publish() {
   git -C "$rb" fetch -q --no-tags --depth 1 "$REMOTE" "refs/tags/${tag}:refs/tags/${tag}"
   [ "$(git -C "$rb" rev-parse "refs/tags/${tag}^{commit}")" = "$rel" ] || die "the fetched tag is not the release commit"
   [ "$(git -C "$rb" cat-file -p "$rel" | sed -n 's/^parent //p')" = "$commit" ] || die "the release commit's parent is not the built commit"
-  for f in manifest.json "manifest.json.$id.minisig"; do
+  for f in manifest.json "manifest.json.$id.minisig" "$mldsa"; do
     git -C "$rb" show "${rel}:${f}" > "$WORK/rb-$f"
   done
   verify_signature "$WORK/rb-manifest.json" "$WORK/rb-manifest.json.$id.minisig"
+  verify_mldsa "$WORK/rb-manifest.json" "$WORK/rb-manifest.json.$id.minisig" "$WORK/rb-$mldsa"
   git tag -d "$tag" > /dev/null
   echo "released ${tag}: ${rel}, built from ${commit}"
 }
@@ -179,6 +233,7 @@ cmd_publish() {
 case "${1:-}" in
   build) cmd_build ;;
   sign) cmd_sign ;;
+  mldsa) cmd_mldsa ;;
   publish) cmd_publish ;;
-  *) die "usage: release.sh build|sign|publish" ;;
+  *) die "usage: release.sh build|sign|mldsa|publish" ;;
 esac

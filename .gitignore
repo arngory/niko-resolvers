@@ -1,3 +1,5 @@
 dist/
 /nrcheck
 __pycache__/
+# seeds: never in a repository
+*.seed
